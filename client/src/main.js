@@ -1,0 +1,257 @@
+import "./style.css";
+import { DiscordSDK } from "@discord/embedded-app-sdk";
+import { Board, CARD_KEYS } from "./board.js";
+
+const statusEl = document.getElementById("status");
+const playersEl = document.getElementById("players");
+const nameEl = document.getElementById("hud-name");
+const scoreEl = document.getElementById("hud-score");
+const deckEl = document.getElementById("hud-deck");
+const targetEl = document.getElementById("hud-target");
+const clearBtn = document.getElementById("clear");
+const hintBtn = document.getElementById("hint");
+const againBtn = document.getElementById("again");
+const reshuffleBtn = document.getElementById("reshuffle");
+const modeWrap = document.getElementById("mode-wrap");
+const modeSelect = document.getElementById("mode-select");
+
+const params = new URLSearchParams(location.search);
+const isDiscord = params.has("frame_id");
+const apiBase = isDiscord ? "/.proxy" : "";
+let auth = { user: { id: "local-" + Math.random().toString(36).slice(2, 8), username: "You" } };
+let ws = null;
+let myScore = 0;
+let instanceId = null;
+let disconnectedSelection = [];
+let roundFinished = false;
+
+function setScore(points) {
+  myScore = Number(points) || 0;
+  scoreEl.textContent = String(myScore);
+  scoreEl.setAttribute("aria-label", `score ${myScore}`);
+}
+
+function setStatus(text, tone = "info") {
+  statusEl.textContent = text;
+  statusEl.dataset.tone = tone;
+  statusEl.setAttribute("role", tone === "bad" ? "alert" : "status");
+  statusEl.setAttribute("aria-live", "polite");
+  statusEl.setAttribute("aria-atomic", "true");
+}
+
+function renderPlayers(players) {
+  playersEl.innerHTML = "";
+  if (!players || players.length === 0) {
+    playersEl.innerHTML = `<li class="empty">No scores yet.</li>`;
+    return;
+  }
+  for (const p of players) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    const right = document.createElement("span");
+    right.className = "right";
+    if (p.streak >= 2) {
+      const streak = document.createElement("span");
+      streak.className = "streak";
+      streak.textContent = `×${p.streak}`;
+      streak.title = `${p.streak} correct sets in a row`;
+      right.append(streak);
+    }
+    const pts = document.createElement("span");
+    pts.className = "pts";
+    pts.textContent = String(p.points);
+    right.append(pts);
+    li.append(name, right);
+    playersEl.appendChild(li);
+  }
+}
+
+const board = new Board(document.getElementById("board"), (version, ids) => {
+  if (!send({ type: "claim", version, ids })) {
+    board.clearSelection();
+    board.setLocked(false);
+    setStatus("Disconnected. Pick again after reconnect.", "bad");
+  }
+});
+
+clearBtn.addEventListener("click", () => board.clearSelection());
+hintBtn.addEventListener("click", () => send({ type: "hint" }));
+againBtn.addEventListener("click", () => send({ type: "again", mode: modeSelect.value }));
+reshuffleBtn.addEventListener("click", () => send({ type: "reshuffle" }));
+
+document.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]")) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+
+  if (event.key === "Escape") {
+    event.preventDefault();
+    board.clearSelection();
+    return;
+  }
+  if (event.repeat) return;
+
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "h") { event.preventDefault(); if (!roundFinished) send({ type: "hint" }); return; }
+  if (key === "r") { event.preventDefault(); if (!roundFinished) send({ type: "reshuffle" }); return; }
+
+  const cardIndex = CARD_KEYS.indexOf(event.key);
+  if (cardIndex === -1 || !board.cards[cardIndex]) return;
+  event.preventDefault();
+  board.toggle(board.cards[cardIndex].id);
+});
+
+function send(msg) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  try {
+    ws.send(JSON.stringify(msg));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function connect() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}${apiBase}/ws`);
+  ws.addEventListener("open", () => {
+    send({ type: "hello", room: instanceId, user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" } });
+    setStatus("Connected. Pick 3 cards; every feature must match all or differ.", "good");
+  });
+  ws.addEventListener("close", () => {
+    disconnectedSelection = [...board.selected];
+    setStatus("Disconnected. Reconnecting…", "bad");
+    setTimeout(connect, 1200);
+  });
+  ws.addEventListener("message", (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    handle(msg);
+  });
+}
+
+function handle(msg) {
+  if (msg.type === "state") {
+    board.setState(msg);
+    deckEl.textContent = String(msg.deckCount);
+    if (msg.target) targetEl.textContent = String(msg.target);
+    renderPlayers(msg.players);
+    const me = msg.you || (msg.players || []).find((p) => p.id === auth.user.id);
+    setScore(me ? me.points : myScore);
+    roundFinished = !!msg.winner;
+    // A finished round freezes the board until someone starts a new one.
+    againBtn.hidden = !msg.winner;
+    reshuffleBtn.hidden = !!msg.winner;
+    clearBtn.hidden = !!msg.winner;
+    hintBtn.hidden = !!msg.winner;
+    modeWrap.hidden = !msg.winner;
+    if (msg.mode && modeSelect.value !== msg.mode) modeSelect.value = msg.mode;
+    if (msg.winner) board.setLocked(true);
+    if (msg.notice) setStatus(msg.notice, "info");
+    if (disconnectedSelection.length) {
+      const saved = disconnectedSelection;
+      const kept = saved.filter((id) => board.selected.has(id)).length;
+      setStatus(kept ? "Reconnected; valid picks kept." : "Reconnected; selection cleared.", kept ? "good" : "bad");
+      disconnectedSelection = [];
+    }
+    return;
+  }
+  if (msg.type === "players") {
+    renderPlayers(msg.players);
+    const me = (msg.players || []).find((p) => p.id === auth.user.id);
+    if (me) setScore(me.points);
+    return;
+  }
+  if (msg.type === "claim_ok") {
+    board.selected.clear(); // own claim processed; don't preserve submitted picks
+    board.refresh();
+    board.flash("good", msg.ids);
+    setScore(msg.points);
+    if (msg.won) roundFinished = true;
+    const secs = (msg.ms / 1000).toFixed(1);
+    const best = msg.bestMs != null ? (msg.bestMs / 1000).toFixed(1) : secs;
+    const streak = msg.streak >= 2 ? ` · streak ×${msg.streak}` : "";
+    if (msg.won) setStatus(`You win! First to ${targetEl.textContent}.`, "good");
+    else setStatus(`SET! ${secs}s${streak} · best ${best}s`, "good");
+    return;
+  }
+  if (msg.type === "hint") {
+    if (msg.version !== board.version) return; // board moved on; ids are stale
+    board.flash("hint", msg.ids);
+    setStatus("Hint: 3 cards highlighted.", "info");
+    setTimeout(() => board.clearHints(), 1800);
+    return;
+  }
+  if (msg.type === "hint_bad") {
+    if (roundFinished || msg.reason === "Round finished. Start a new one.") return;
+    setStatus(msg.reason || "Hint unavailable.", "bad");
+    return;
+  }
+  if (msg.type === "claim_bad") {
+    if (roundFinished || msg.reason === "Round finished. Start a new one.") return;
+    board.flash("bad", msg.ids);
+    setStatus(msg.reason || "Not a set. Check shape, color, fill, count: each must match all or differ.", "bad");
+    setTimeout(() => { board.clearSelection(); if (!roundFinished) board.setLocked(false); }, 500);
+    return;
+  }
+  if (msg.type === "error") {
+    setStatus(msg.message || "Something went wrong.", "bad");
+    if (!roundFinished) board.setLocked(false);
+    return;
+  }
+}
+
+async function setupDiscord() {
+  const cfgRes = await fetch(`${apiBase}/api/config`);
+  if (!cfgRes.ok) throw new Error(`config fetch failed (${cfgRes.status})`);
+  const { clientId } = await cfgRes.json();
+  if (!clientId) throw new Error("server missing DISCORD_CLIENT_ID in .env");
+  const discordSdk = new DiscordSDK(clientId);
+  await discordSdk.ready();
+  instanceId = discordSdk.instanceId || null;
+
+  const { code } = await discordSdk.commands.authorize({
+    client_id: clientId,
+    response_type: "code",
+    state: "",
+    prompt: "none",
+    scope: ["identify"],
+  });
+
+  const res = await fetch(`${apiBase}/api/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) throw new Error(`token exchange failed (${res.status})`);
+  const { access_token } = await res.json();
+
+  const authResult = await discordSdk.commands.authenticate({ access_token });
+  if (!authResult) throw new Error("Discord authenticate failed");
+  auth = authResult;
+  nameEl.textContent = auth.user.global_name || auth.user.username || "Player";
+}
+
+async function start() {
+  try {
+    if (isDiscord) {
+      setStatus("Authorizing with Discord…");
+      await setupDiscord();
+    } else {
+      // ?room=name lets you test several "instances" locally; default keeps one shared dev room.
+      instanceId = params.get("room") || null;
+      nameEl.textContent = "Local dev";
+      setStatus("Local mode (no Discord SDK). Open inside Discord for real auth.", "info");
+    }
+  } catch (err) {
+    console.error(err);
+    nameEl.textContent = "Offline";
+    setStatus(`Auth failed: ${err.message}. Running local mode.`, "bad");
+    // Fall through to local mode so UI is still testable.
+  }
+  connect();
+}
+
+start();

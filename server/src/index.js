@@ -1,0 +1,320 @@
+import "dotenv/config";
+import express from "express";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer } from "ws";
+import { exchangeCode } from "./auth.js";
+import { RoomStore } from "./game/room.js";
+import { openDb } from "./db.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3001);
+const CLIENT_DIST = path.resolve(__dirname, "../../client/dist");
+const DATA_DB = path.resolve(__dirname, "../data/set.db");
+
+const app = express();
+app.use(express.json());
+// Discord Activity proxy may prefix requests with /.proxy
+app.use((req, _res, next) => {
+  if (req.url.startsWith("/.proxy/")) req.url = req.url.slice("/.proxy".length) || "/";
+  next();
+});
+
+const db = openDb(DATA_DB);
+const rooms = new RoomStore({ load: (roomId) => db.top(roomId, 50) });
+
+app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+// Client ID is public (it is in every Discord URL); serving it avoids baking it into the bundle.
+app.get("/api/config", (_req, res) => res.json({ clientId: process.env.DISCORD_CLIENT_ID || "" }));
+
+app.post("/api/token", async (req, res) => {
+  try {
+    const code = req.body?.code;
+    if (!code) return res.status(400).json({ error: "missing code" });
+    if (!process.env.DISCORD_CLIENT_ID || !process.env.DISCORD_CLIENT_SECRET) {
+      return res.status(500).json({ error: "server missing DISCORD_CLIENT_ID/SECRET" });
+    }
+    const token = await exchangeCode(String(code));
+    res.json({ access_token: token.access_token });
+  } catch (err) {
+    console.error("token error:", err.message);
+    res.status(500).json({ error: "token exchange failed" });
+  }
+});
+
+app.get("/api/leaderboard", (req, res) => {
+  const room = String(req.query.room || "local");
+  res.json({ room, scores: db.top(room, 20) });
+});
+
+app.get("/terms-of-service", (_req, res) => {
+  res.type("html").send(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ketentuan Layanan - RVP SET Activity</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    h2 { font-size: 18px; margin: 24px 0 8px; color: #1e6b5a; }
+    p { margin: 0 0 12px; }
+    ul { margin: 8px 0 16px 20px; padding: 0; }
+    li { margin: 4px 0; }
+    .meta { font-size: 13px; color: #6a6870; border-top: 1px solid #e7dfcf; padding-top: 12px; margin-top: 24px; }
+    a { color: #1e6b5a; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>Ketentuan Layanan (Terms of Service)</h1>
+  <p><strong>RVP SET Activity</strong> adalah Discord Activity yang menyediakan permainan SET multiplayer berbasis server.</p>
+  <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
+
+  <h2>1. Penerimaan Ketentuan</h2>
+  <p>Dengan membuka atau menggunakan aplikasi ini, Anda setuju dengan ketentuan layanan ini. Jika Anda tidak setuju, jangan gunakan aplikasi ini.</p>
+
+  <h2>2. Deskripsi Layanan</h2>
+  <p>Aplikasi ini adalah permainan kartu SET berbasis Discord Activity. Pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Semua permainan divalidasi oleh server (server-authoritative).</p>
+
+  <h2>3. Kelayakan Pengguna</h2>
+  <p>Anda harus memiliki akun Discord yang aktif dan berusia minimal 13 tahun (atau usia minimum sesuai ketentuan Discord di wilayah Anda).</p>
+
+  <h2>4. Tanggung Jawab Pengguna</h2>
+  <ul>
+    <li>Jangan menggunakan bot, skrip, atau alat otomatis untuk memainkan permainan.</li>
+    <li>Jangan mengeksploitasi kerentanan atau mencoba menipu sistem validasi server.</li>
+    <li>Hormati pemain lain; jangan melakukan spam atau gangguan.</li>
+  </ul>
+
+  <h2>5. Hak Kekayaan Intelektual</h2>
+  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET adalah merek dagang yang terkait dengan permainan kartu SET.</p>
+
+  <h2>6. Penolakan Jaminan</h2>
+  <p>Aplikasi disediakan "sebagaimana adanya" tanpa jaminan apapun. Kami tidak jamin ketersediaan, kinerja, atau kelangsungan aplikasi kapan pun.</p>
+
+  <h2>7. Pembatasan Tanggung Jawab</h2>
+  <p>Pemilik aplikasi tidak bertanggung jawab atas kerugian apapun yang timbul dari penggunaan atau ketidakmampuan menggunakan aplikasi ini.</p>
+
+  <h2>8. Penutupan Akses</h2>
+  <p>Kami dapat menutup atau membatasi akses Anda ke aplikasi ini kapan pun tanpa pemberitahuan sebelumnya, termasuk pelanggaran ketentuan ini.</p>
+
+  <h2>9. Perubahan Ketentuan</h2>
+  <p>Kami dapat memperbarui ketentuan ini kapan pun. Perubahan berlaku segera setelah dipublikasikan di URL ini.</p>
+
+  <h2>10. Kontak</h2>
+  <p>Jika Anda memiliki pertanyaan tentang ketentuan ini, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
+
+  <div class="meta">RVP SET Activity · https://set.rvp.my.id</div>
+</body>
+</html>`);
+});
+
+app.get("/privacy-policy", (_req, res) => {
+  res.type("html").send(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kebijakan Privasi - RVP SET Activity</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    h2 { font-size: 18px; margin: 24px 0 8px; color: #1e6b5a; }
+    p { margin: 0 0 12px; }
+    ul { margin: 8px 0 16px 20px; padding: 0; }
+    li { margin: 4px 0; }
+    .meta { font-size: 13px; color: #6a6870; border-top: 1px solid #e7dfcf; padding-top: 12px; margin-top: 24px; }
+    a { color: #1e6b5a; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <h1>Kebijakan Privasi (Privacy Policy)</h1>
+  <p><strong>RVP SET Activity</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
+  <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
+
+  <h2>1. Informasi yang Kami Kumpulkan</h2>
+  <p>Saat Anda menggunakan aplikasi ini melalui Discord, kami menerima data berikut dari Discord SDK:</p>
+  <ul>
+    <li>Discord ID dan nama pengguna (username / global name)</li>
+    <li>Avatar Discord Anda</li>
+    <li>instanceId Discord Activity (untuk mengelompokkan pemain dalam ruangan yang sama)</li>
+  </ul>
+  <p>Selama permainan, kami mencatat:</p>
+  <ul>
+    <li>Skor, streak, dan waktu terbaik (best time) per ruangan</li>
+    <li>Penggunaan hint harian (tanggal terakhir penggunaan hint)</li>
+  </ul>
+
+  <h2>2. Informasi yang TIDAK Kami Kumpulkan</h2>
+  <ul>
+    <li>Alamat email Anda</li>
+    <li>Kata sandi Discord Anda</li>
+    <li>Isi pesan pribadi atau obrolan Discord</li>
+    <li>Lokasi fisik, nomor telepon, atau data identitas lainnya</li>
+  </ul>
+
+  <h2>3. Bagaimana Kami Menggunakan Informasi</h2>
+  <ul>
+    <li>Menampilkan papan peringkat (leaderboard) dan skor Anda di antarmuka permainan.</li>
+    <li>Membatasi hint satu kali per hari per pengguna.</li>
+    <li>Melestarikan skor Anda setelah server di-restart (disimpan di database SQLite lokal).</li>
+  </ul>
+
+  <h2>4. Penyimpanan Data</h2>
+  <p>Data disimpan dalam database SQLite lokal di komputer pengembang (host PC), bukan di server publik eksternal. Data tidak dibagikan kepada pihak ketiga, kecuali Discord sebagai platform Activity.</p>
+
+  <h2>5. Pemakaian Ulang Data</h2>
+  <p>Data Anda hanya digunakan dalam konteks aplikasi ini dan tidak digunakan untuk iklan, pemasaran, atau profilasi di luar aplikasi.</p>
+
+  <h2>6. Hak Anda</h2>
+  <p>Anda dapat:</p>
+  <ul>
+    <li>Meminta salinan data yang terkait dengan Discord ID Anda.</li>
+    <li>Meminta penghapusan data skor dan penggunaan hint Anda.</li>
+    <li>Menghentikan penggunaan aplikasi kapan pun.</li>
+  </ul>
+  <p>Hubungi kami untuk menyampaikan permintaan tersebut.</p>
+
+  <h2>7. Pihak Ketiga</h2>
+  <p>Aplikasi ini berjalan sebagai Discord Activity. Discord dapat memiliki kebijakan privasi sendiri yang terpisah. Silakan baca Kebijakan Privasi Discord di situs resmi Discord.</p>
+
+  <h2>8. Perubahan Kebijakan</h2>
+  <p>Kami dapat memperbarui kebijakan ini kapan pun. Perubahan berlaku segera setelah dipublikasikan di URL ini.</p>
+
+  <h2>9. Kontak</h2>
+  <p>Jika Anda memiliki pertanyaan atau permintaan privasi, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
+
+  <div class="meta">RVP SET Activity · https://set.rvp.my.id</div>
+</body>
+</html>`);
+});
+
+// Serve built client in production.
+app.use(express.static(CLIENT_DIST));
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api") || req.path.startsWith("/ws")) return next();
+  res.sendFile(path.join(CLIENT_DIST, "index.html"), (err) => {
+    if (err) res.status(404).send("client not built; run npm run build or use npm run dev");
+  });
+});
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
+
+function safeSend(ws, msg) {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function broadcast(roomId, msg, skip = null) {
+  const text = JSON.stringify(msg);
+  for (const client of wss.clients) {
+    if (client !== skip && client.readyState === client.OPEN && client.roomId === roomId) client.send(text);
+  }
+}
+
+// State goes to everyone, but each client gets its own row: the HUD score must not
+// depend on being inside the capped top-10 list.
+function broadcastState(room, extra = {}, skip = null) {
+  const base = { ...room.snapshot(), ...extra };
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id) continue;
+    client.send(JSON.stringify({ ...base, you: room.playerRow(client.user.id) }));
+  }
+}
+
+function sendState(ws, room, extra = {}) {
+  safeSend(ws, { ...room.snapshot(), ...extra, you: room.playerRow(ws.user.id) });
+}
+
+wss.on("connection", (ws) => {
+  ws.roomId = "local";
+  ws.user = { id: "anon-" + Math.random().toString(36).slice(2, 8), name: "Player" };
+
+  ws.on("message", (raw) => {
+    let msg;
+    try { msg = JSON.parse(String(raw)); } catch { return; }
+
+    if (msg.type === "hello") {
+      // Discord Activity instance groups players; local dev falls back to one room.
+      const roomKey = String(msg.room || "local").replace(/[^\w-]/g, "").slice(0, 128) || "local";
+      ws.roomId = roomKey;
+      const room = rooms.get(roomKey);
+      const id = String(msg.user?.id || ws.user.id).slice(0, 64);
+      const name = String(msg.user?.name || "Player").slice(0, 32);
+      ws.user = { id, name };
+      room.upsertPlayer(ws.user);
+      sendState(ws, room, { notice: `Room ${room.id}. Find 3 cards that make a SET.` });
+      // Players-only update: keeps other players' in-progress selection intact.
+      broadcast(ws.roomId, { type: "players", players: room.snapshot().players });
+      return;
+    }
+
+    const room = rooms.get(ws.roomId);
+
+    if (msg.type === "claim") {
+      const result = room.claim(ws.user, msg.version, msg.ids);
+      if (!result.ok) {
+        safeSend(ws, { type: "claim_bad", ids: Array.isArray(msg.ids) ? msg.ids : [], reason: result.reason, stale: !!result.stale });
+        if (result.stale) sendState(ws, room);
+        // A wrong pick clears that player's streak, so everyone's list must refresh.
+        broadcast(ws.roomId, { type: "players", players: room.snapshot().players });
+        return;
+      }
+      db.addPoint(room.id, result.player);
+      safeSend(ws, {
+        type: "claim_ok",
+        ids: result.ids,
+        points: result.player.points,
+        name: result.player.name,
+        ms: result.ms,
+        streak: result.streak,
+        bestMs: result.bestMs,
+        won: !!result.won,
+      });
+      const secs = (result.ms / 1000).toFixed(1);
+      const streak = result.streak >= 2 ? ` · streak ×${result.streak}` : "";
+      const notice = result.won
+        ? `${result.player.name} wins! First to ${room.target}.`
+        : `${result.player.name} found a SET in ${secs}s${streak}`;
+      broadcastState(room, { notice }, ws);
+      // The claimer gets the new board but keeps its own "SET! 3.4s" status line.
+      sendState(ws, room);
+      return;
+    }
+
+    if (msg.type === "hint") {
+      const result = room.hint();
+      if (!result.ok) safeSend(ws, { type: "hint_bad", reason: result.reason });
+      else if (!db.useHintToday(ws.user.id)) safeSend(ws, { type: "hint_bad", reason: "One hint per day." });
+      // Only the requester ever receives this; nothing is broadcast.
+      else safeSend(ws, { type: "hint", ids: result.ids, version: result.version });
+      return;
+    }
+
+    if (msg.type === "again") {
+      if (!room.winner) return;
+      const allowed = ["easy", "medium", "hard"];
+      const mode = allowed.includes(msg.mode) ? msg.mode : room.mode;
+      db.resetRoom(room.id);
+      const snap = room.resetGame(mode);
+      broadcastState(room, { notice: `New round. First to ${snap.target} wins.` });
+      return;
+    }
+
+    if (msg.type === "reshuffle") {
+      if (room.winner) return; // finished rounds accept no no-op reshuffle broadcast
+      room.reshuffle();
+      broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
+      return;
+    }
+  });
+
+  safeSend(ws, { type: "error", message: "Send hello to join." });
+});
+
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`set-activity server on http://127.0.0.1:${PORT}`);
+  console.log(`serving client from ${CLIENT_DIST} (if built)`);
+});

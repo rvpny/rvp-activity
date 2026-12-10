@@ -1,0 +1,185 @@
+import { isSet, hasSet, dealRound, refill, normalizeMode, MODES } from "./deck.js";
+
+export class Room {
+  constructor(id, mode = "medium") {
+    this.id = id;
+    this.touchedAt = Date.now();
+    this.mode = normalizeMode(mode);
+    this.reset();
+  }
+
+  reset() {
+    const dealt = dealRound(Math.random, this.mode);
+    this.board = dealt.board;
+    this.deck = dealt.deck;
+    this.version = 0;
+    this.boardSince = Date.now();
+    this.players = new Map(); // id -> {id,name,points,streak,bestMs}
+    this.winner = null;
+  }
+
+  get target() {
+    return Number(process.env.SET_TARGET || MODES[this.mode].target);
+  }
+
+  resetGame(mode = this.mode) {
+    this.mode = normalizeMode(mode);
+    const dealt = dealRound(Math.random, this.mode);
+    this.board = dealt.board;
+    this.deck = dealt.deck;
+    this.version += 1;
+    this.boardSince = Date.now();
+    this.winner = null;
+    for (const p of this.players.values()) {
+      p.points = 0;
+      p.streak = 0;
+      p.bestMs = null;
+    }
+    return this.snapshot();
+  }
+
+  upsertPlayer(user, points = 0) {
+    const id = String(user.id);
+    const existing = this.players.get(id);
+    const name = String(user.name || "Player").slice(0, 32);
+    if (existing) {
+      existing.name = name;
+      return existing;
+    }
+    const p = { id, name, points: Number(points) || 0, streak: 0, bestMs: null };
+    this.players.set(id, p);
+    return p;
+  }
+
+  playerRow(id) {
+    const p = this.players.get(String(id));
+    if (!p) return null;
+    return { id: p.id, name: p.name, points: p.points, streak: p.streak || 0, bestMs: p.bestMs || null };
+  }
+
+  snapshot() {
+    return {
+      type: "state",
+      version: this.version,
+      board: this.board,
+      deckCount: this.deck.length,
+      target: this.target,
+      mode: this.mode,
+      winner: this.winner,
+      players: [...this.players.values()]
+        .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+        .slice(0, 10)
+        .map((p) => this.playerRow(p.id)),
+    };
+  }
+
+  // Finds a real SET on the current board. The once-per-day limit lives in db.hint_usage.
+  hint() {
+    if (this.winner) return { ok: false, reason: "Round finished. Start a new one." };
+    const set = hasSet(this.board);
+    if (!set) return { ok: false, reason: "No SET on the board. Reshuffle." };
+    return { ok: true, ids: set.map((c) => c.id), version: this.version };
+  }
+
+  claim(user, version, ids, now = Date.now()) {
+    if (this.winner) return { ok: false, reason: "Round finished. Start a new one.", finished: true };
+    if (!Array.isArray(ids) || ids.length !== 3) return { ok: false, reason: "Pick exactly 3 cards." };
+    if (version !== this.version) return { ok: false, reason: "Board changed. Try again.", stale: true };
+    const uniq = [...new Set(ids.map(Number))];
+    if (uniq.length !== 3 || uniq.some((n) => !Number.isInteger(n))) return { ok: false, reason: "Bad selection." };
+
+    const picked = uniq.map((id) => this.board.find((c) => c.id === id));
+    if (picked.some((c) => !c)) return { ok: false, reason: "Those cards are gone.", stale: true };
+    if (!isSet(picked[0], picked[1], picked[2])) {
+      const loser = this.players.get(String(user.id));
+      if (loser) loser.streak = 0; // a wrong pick ends the run
+      return { ok: false, reason: "Not a set. Check shape, color, fill, count: each must match all or differ." };
+    }
+
+    const ms = Math.max(0, now - this.boardSince);
+    const player = this.upsertPlayer(user);
+    player.points += 1;
+    player.streak = (player.streak || 0) + 1;
+    player.bestMs = player.bestMs == null ? ms : Math.min(player.bestMs, ms);
+
+    if (player.points >= this.target) {
+      // Round over: keep the board as it is so everyone can see the last claim.
+      this.winner = { id: player.id, name: player.name, points: player.points };
+      this.version += 1;
+      this.boardSince = now;
+      return { ok: true, player, ids: uniq, version: this.version, ms, streak: player.streak, bestMs: player.bestMs, won: true };
+    }
+
+    const next = refill(this.board, this.deck, uniq);
+    this.board = next.board;
+    this.deck = next.deck;
+    this.version += 1;
+
+    // Deck exhausted leaves a dead board; start a fresh round but keep scores.
+    if (this.deck.length === 0 && !hasSet(this.board)) {
+      const dealt = dealRound(Math.random, this.mode);
+      this.board = dealt.board;
+      this.deck = dealt.deck;
+      this.version += 1;
+    }
+    this.boardSince = now;
+
+    return { ok: true, player, ids: uniq, version: this.version, ms, streak: player.streak, bestMs: player.bestMs };
+  }
+
+  reshuffle() {
+    if (this.winner) return this.snapshot();
+    // Only reshuffle board+deck when truly stuck would be nicer, but MVP keeps it simple.
+    const keep = this.board.concat(this.deck);
+    // Fisher-Yates in-place copy
+    for (let i = keep.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keep[i], keep[j]] = [keep[j], keep[i]];
+    }
+    this.board = keep.slice(0, Math.min(12, keep.length));
+    this.deck = keep.slice(this.board.length);
+    // ensure a set exists
+    let guard = 0;
+    while (!hasSet(this.board) && this.deck.length > 0 && guard++ < 200) {
+      this.deck.push(this.board.pop());
+      this.board.unshift(this.deck.shift());
+    }
+    this.version += 1;
+    this.boardSince = Date.now();
+    return this.snapshot();
+  }
+}
+
+export class RoomStore {
+  constructor({ max = 100, load = () => [] } = {}) {
+    this.rooms = new Map();
+    this.max = max;
+    this.load = load;
+  }
+  get(id) {
+    const key = String(id || "local");
+    let room = this.rooms.get(key);
+    if (!room) {
+      if (this.rooms.size >= this.max) {
+        // Evict the least recently used room; scores already live in SQLite.
+        let oldestKey = null;
+        let oldest = Infinity;
+        for (const [k, r] of this.rooms) if (r.touchedAt < oldest) { oldest = r.touchedAt; oldestKey = k; }
+        if (oldestKey) this.rooms.delete(oldestKey);
+      }
+      room = new Room(key);
+      // Scores survive server restarts: seed from SQLite on first touch of a room.
+      try {
+        for (const row of this.load(key) || []) room.upsertPlayer({ id: row.id, name: row.name }, row.points);
+        // A stored score that already reached the target means the round ended before the restart.
+        const top = [...room.players.values()].sort((a, b) => b.points - a.points)[0];
+        if (top && top.points >= room.target) room.winner = { id: top.id, name: top.name, points: top.points };
+      } catch (err) {
+        console.error("score load failed:", err.message);
+      }
+      this.rooms.set(key, room);
+    }
+    room.touchedAt = Date.now();
+    return room;
+  }
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SET</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <div>
+          <p class="eyebrow">Discord Activity</p>
+          <h1>SET</h1>
+        </div>
+        <div class="hud">
+          <div class="pill"><span id="hud-name">joining…</span></div>
+          <div class="pill">score <strong id="hud-score" aria-label="score 0" aria-live="polite" aria-atomic="true">0</strong></div>
+          <div class="pill">first to <strong id="hud-target">10</strong></div>
+          <div class="pill">deck <strong id="hud-deck" title="Cards left in deck">81</strong></div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="board-wrap">
+          <div id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true">Connecting…</div>
+          <div id="board" class="board" aria-label="SET board" role="group"></div>
+          <div class="actions">
+            <button id="clear" class="btn ghost" type="button">Clear</button>
+            <button id="hint" class="btn ghost" type="button" title="Reveal one SET (once per day)">Hint</button>
+            <button id="again" class="btn" type="button" hidden>Play again</button>
+            <button id="reshuffle" class="btn" type="button" title="Deal a fresh board when stuck">Reshuffle</button>
+            <label id="mode-wrap" class="mode-wrap" hidden>
+              <span>Mode</span>
+              <select id="mode-select" class="mode-select" aria-label="Mode for the next round">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <aside class="side">
+          <div class="panel">
+            <h2>Players</h2>
+            <ul id="players" class="players"></ul>
+          </div>
+          <div class="panel">
+            <h2>How to play</h2>
+            <p><strong>Pick 3 cards.</strong> A SET means each feature is <em>all the same</em> or <em>all different</em>.</p>
+            <ul class="legend">
+              <li><span>shape</span> diamond · oval · squiggle</li>
+              <li><span>color</span> red · green · purple</li>
+              <li><span>fill</span> solid · striped · open</li>
+              <li><span>count</span> 1 · 2 · 3</li>
+            </ul>
+            <p class="help"><strong>Hint</strong> reveals one SET once per day. <strong>Deck</strong> counts cards left. Choose a mode before <strong>Play again</strong>. Keyboard: 1–0, -, = pick cards; <kbd>Esc</kbd> clears; <kbd>H</kbd> hint; <kbd>R</kbd> reshuffle.</p>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
