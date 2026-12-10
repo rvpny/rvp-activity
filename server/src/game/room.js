@@ -5,6 +5,7 @@ export class Room {
     this.id = id;
     this.touchedAt = Date.now();
     this.mode = normalizeMode(mode);
+    this.phase = "lobby";
     this.reset();
   }
 
@@ -20,6 +21,13 @@ export class Room {
 
   get target() {
     return Number(process.env.SET_TARGET || MODES[this.mode].target);
+  }
+
+  start(mode = this.mode) {
+    if (this.phase !== "lobby") return { ok: false, reason: "Match already started." };
+    this.resetGame(mode);
+    this.phase = "playing";
+    return { ok: true };
   }
 
   resetGame(mode = this.mode) {
@@ -61,10 +69,11 @@ export class Room {
     return {
       type: "state",
       version: this.version,
-      board: this.board,
-      deckCount: this.deck.length,
+      board: this.phase === "playing" ? this.board : [],
+      deckCount: this.phase === "playing" ? this.deck.length : 0,
       target: this.target,
       mode: this.mode,
+      phase: this.phase,
       winner: this.winner,
       players: [...this.players.values()]
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
@@ -75,6 +84,7 @@ export class Room {
 
   // Finds a real SET on the current board. The once-per-day limit lives in db.hint_usage.
   hint() {
+    if (this.phase !== "playing") return { ok: false, reason: "Lobby. Start a game first." };
     if (this.winner) return { ok: false, reason: "Round finished. Start a new one." };
     const set = hasSet(this.board);
     if (!set) return { ok: false, reason: "No SET on the board. Reshuffle." };
@@ -82,6 +92,7 @@ export class Room {
   }
 
   claim(user, version, ids, now = Date.now()) {
+    if (this.phase !== "playing") return { ok: false, reason: "Lobby. Start a game first." };
     if (this.winner) return { ok: false, reason: "Round finished. Start a new one.", finished: true };
     if (!Array.isArray(ids) || ids.length !== 3) return { ok: false, reason: "Pick exactly 3 cards." };
     if (version !== this.version) return { ok: false, reason: "Board changed. Try again.", stale: true };
@@ -128,7 +139,7 @@ export class Room {
   }
 
   reshuffle() {
-    if (this.winner) return this.snapshot();
+    if (this.phase !== "playing" || this.winner) return this.snapshot();
     // Only reshuffle board+deck when truly stuck would be nicer, but MVP keeps it simple.
     const keep = this.board.concat(this.deck);
     // Fisher-Yates in-place copy
@@ -173,7 +184,10 @@ export class RoomStore {
         for (const row of this.load(key) || []) room.upsertPlayer({ id: row.id, name: row.name }, row.points);
         // A stored score that already reached the target means the round ended before the restart.
         const top = [...room.players.values()].sort((a, b) => b.points - a.points)[0];
-        if (top && top.points >= room.target) room.winner = { id: top.id, name: top.name, points: top.points };
+        if (top && top.points >= room.target) {
+          room.phase = "playing";
+          room.winner = { id: top.id, name: top.name, points: top.points };
+        }
       } catch (err) {
         console.error("score load failed:", err.message);
       }

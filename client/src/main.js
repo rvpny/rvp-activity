@@ -12,8 +12,14 @@ const clearBtn = document.getElementById("clear");
 const hintBtn = document.getElementById("hint");
 const againBtn = document.getElementById("again");
 const reshuffleBtn = document.getElementById("reshuffle");
-const modeWrap = document.getElementById("mode-wrap");
 const modeSelect = document.getElementById("mode-select");
+const againModeWrap = document.getElementById("again-mode-wrap");
+const againModeSelect = document.getElementById("again-mode-select");
+const lobbyEl = document.getElementById("lobby");
+const gameEl = document.getElementById("game");
+const lobbyPlayersEl = document.getElementById("lobby-players");
+const soloBtn = document.getElementById("solo");
+const multiplayerBtn = document.getElementById("multiplayer");
 
 const params = new URLSearchParams(location.search);
 const isDiscord = params.has("frame_id");
@@ -24,6 +30,7 @@ let myScore = 0;
 let instanceId = null;
 let disconnectedSelection = [];
 let roundFinished = false;
+let phase = "lobby";
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -68,20 +75,64 @@ function renderPlayers(players) {
   }
 }
 
+function renderConnected(connected) {
+  lobbyPlayersEl.innerHTML = "";
+  if (!connected || connected.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = "No players yet.";
+    lobbyPlayersEl.appendChild(empty);
+    return;
+  }
+  for (const p of connected) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    li.appendChild(name);
+    lobbyPlayersEl.appendChild(li);
+  }
+}
+
+function setView(value) {
+  phase = value === "playing" ? "playing" : "lobby";
+  lobbyEl.hidden = phase === "playing";
+  gameEl.hidden = phase !== "playing";
+  if (phase === "lobby") {
+    clearBtn.hidden = true;
+    hintBtn.hidden = true;
+    againBtn.hidden = true;
+    reshuffleBtn.hidden = true;
+    againModeWrap.hidden = true;
+    roundFinished = false;
+  }
+}
+
+function isPlaying() {
+  return phase === "playing";
+}
+
+function startMatch(multiplayer) {
+  send({ type: "start", multiplayer, mode: modeSelect.value });
+}
+
 const board = new Board(document.getElementById("board"), (version, ids) => {
-  if (!send({ type: "claim", version, ids })) {
+  if (!isPlaying() || !send({ type: "claim", version, ids })) {
     board.clearSelection();
     board.setLocked(false);
-    setStatus("Disconnected. Pick again after reconnect.", "bad");
+    setStatus(isPlaying() ? "Disconnected. Pick again after reconnect." : "Lobby. Start a game first.", "bad");
   }
 });
 
 clearBtn.addEventListener("click", () => board.clearSelection());
-hintBtn.addEventListener("click", () => send({ type: "hint" }));
-againBtn.addEventListener("click", () => send({ type: "again", mode: modeSelect.value }));
-reshuffleBtn.addEventListener("click", () => send({ type: "reshuffle" }));
+hintBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "hint" }); });
+againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again", mode: againModeSelect.value }); });
+reshuffleBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "reshuffle" }); });
+soloBtn.addEventListener("click", () => startMatch(false));
+multiplayerBtn.addEventListener("click", () => startMatch(true));
 
 document.addEventListener("keydown", (event) => {
+  if (!isPlaying()) return;
   const target = event.target;
   if (target instanceof Element && target.closest("input, textarea, select, [contenteditable]")) return;
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
@@ -118,7 +169,7 @@ function connect() {
   ws = new WebSocket(`${proto}//${location.host}${apiBase}/ws`);
   ws.addEventListener("open", () => {
     send({ type: "hello", room: instanceId, user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" } });
-    setStatus("Connected. Pick 3 cards; every feature must match all or differ.", "good");
+    setStatus("Connected. Choose Solo or Multiplayer.", "good");
   });
   ws.addEventListener("close", () => {
     disconnectedSelection = [...board.selected];
@@ -134,21 +185,33 @@ function connect() {
 
 function handle(msg) {
   if (msg.type === "state") {
-    board.setState(msg);
-    deckEl.textContent = String(msg.deckCount);
-    if (msg.target) targetEl.textContent = String(msg.target);
-    renderPlayers(msg.players);
+    const playing = msg.phase === "playing";
+    setView(msg.phase || "lobby");
+    renderConnected(msg.connected || []);
+    renderPlayers(msg.players || []);
     const me = msg.you || (msg.players || []).find((p) => p.id === auth.user.id);
     setScore(me ? me.points : myScore);
-    roundFinished = !!msg.winner;
-    // A finished round freezes the board until someone starts a new one.
-    againBtn.hidden = !msg.winner;
-    reshuffleBtn.hidden = !!msg.winner;
-    clearBtn.hidden = !!msg.winner;
-    hintBtn.hidden = !!msg.winner;
-    modeWrap.hidden = !msg.winner;
-    if (msg.mode && modeSelect.value !== msg.mode) modeSelect.value = msg.mode;
-    if (msg.winner) board.setLocked(true);
+    roundFinished = playing && !!msg.winner;
+
+    if (playing) {
+      board.setState(msg);
+      deckEl.textContent = String(msg.deckCount);
+      if (msg.target) targetEl.textContent = String(msg.target);
+      // A finished round freezes the board until someone starts a new one.
+      againBtn.hidden = !msg.winner;
+      againModeWrap.hidden = !msg.winner;
+      reshuffleBtn.hidden = !!msg.winner;
+      clearBtn.hidden = !!msg.winner;
+      hintBtn.hidden = !!msg.winner;
+      board.setLocked(roundFinished);
+    } else {
+      board.clearSelection();
+    }
+
+    if (msg.mode) {
+      if (modeSelect.value !== msg.mode) modeSelect.value = msg.mode;
+      if (againModeSelect.value !== msg.mode) againModeSelect.value = msg.mode;
+    }
     if (msg.notice) setStatus(msg.notice, "info");
     if (disconnectedSelection.length) {
       const saved = disconnectedSelection;
@@ -160,6 +223,7 @@ function handle(msg) {
   }
   if (msg.type === "players") {
     renderPlayers(msg.players);
+    renderConnected(msg.connected || []);
     const me = (msg.players || []).find((p) => p.id === auth.user.id);
     if (me) setScore(me.points);
     return;

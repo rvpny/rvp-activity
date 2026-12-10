@@ -203,6 +203,27 @@ app.get("*", (req, res, next) => {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
+function cleanRoomKey(value) {
+  return String(value || "local").replace(/[^\w-]/g, "").slice(0, 128) || "local";
+}
+
+function soloRoomKey(sharedRoomId, userId) {
+  return cleanRoomKey(`${sharedRoomId}-solo-${userId}`);
+}
+
+function startGame(room, mode = room.mode) {
+  if (room.phase !== "lobby") return false;
+  db.resetRoom(room.id);
+  room.start(mode);
+  return true;
+}
+
+const allowedModes = ["easy", "medium", "hard"];
+
+function requestedMode(value, fallback) {
+  return allowedModes.includes(value) ? value : fallback;
+}
+
 function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
@@ -214,10 +235,31 @@ function broadcast(roomId, msg, skip = null) {
   }
 }
 
+function connectedPlayers(roomId) {
+  const players = new Map();
+  for (const client of wss.clients) {
+    if (client.readyState !== client.OPEN || client.roomId !== roomId) continue;
+    const id = String(client.user?.id || "").slice(0, 64);
+    if (!id) continue;
+    players.set(id, { id, name: String(client.user?.name || "Player").slice(0, 32) });
+  }
+  return [...players.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function broadcastPlayers(roomId) {
+  const room = rooms.get(String(roomId || "local"));
+  if (!room) return;
+  broadcast(roomId, {
+    type: "players",
+    players: room.snapshot().players,
+    connected: connectedPlayers(roomId),
+  });
+}
+
 // State goes to everyone, but each client gets its own row: the HUD score must not
 // depend on being inside the capped top-10 list.
 function broadcastState(room, extra = {}, skip = null) {
-  const base = { ...room.snapshot(), ...extra };
+  const base = { ...room.snapshot(), connected: connectedPlayers(room.id), ...extra };
   for (const client of wss.clients) {
     if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id) continue;
     client.send(JSON.stringify({ ...base, you: room.playerRow(client.user.id) }));
@@ -225,7 +267,7 @@ function broadcastState(room, extra = {}, skip = null) {
 }
 
 function sendState(ws, room, extra = {}) {
-  safeSend(ws, { ...room.snapshot(), ...extra, you: room.playerRow(ws.user.id) });
+  safeSend(ws, { ...room.snapshot(), connected: connectedPlayers(room.id), ...extra, you: room.playerRow(ws.user.id) });
 }
 
 wss.on("connection", (ws) => {
@@ -238,20 +280,54 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "hello") {
       // Discord Activity instance groups players; local dev falls back to one room.
-      const roomKey = String(msg.room || "local").replace(/[^\w-]/g, "").slice(0, 128) || "local";
+      const roomKey = cleanRoomKey(msg.room);
+      const sharedRoomId = roomKey;
+      const oldRoomId = ws.roomId;
       ws.roomId = roomKey;
+      ws.sharedRoomId = sharedRoomId;
       const room = rooms.get(roomKey);
       const id = String(msg.user?.id || ws.user.id).slice(0, 64);
       const name = String(msg.user?.name || "Player").slice(0, 32);
       ws.user = { id, name };
       room.upsertPlayer(ws.user);
-      sendState(ws, room, { notice: `Room ${room.id}. Find 3 cards that make a SET.` });
-      // Players-only update: keeps other players' in-progress selection intact.
-      broadcast(ws.roomId, { type: "players", players: room.snapshot().players });
+      const notice = room.phase === "lobby"
+        ? `Room ${room.id}. Choose Solo or Multiplayer.`
+        : `Room ${room.id}. Match in progress.`;
+      sendState(ws, room, { notice });
+      if (oldRoomId && oldRoomId !== roomKey) broadcastPlayers(oldRoomId);
+      broadcastPlayers(roomKey);
       return;
     }
 
     const room = rooms.get(ws.roomId);
+
+    if (msg.type === "start") {
+      if (room.phase !== "lobby") {
+        safeSend(ws, { type: "error", message: "Match already started." });
+        return;
+      }
+
+      const mode = requestedMode(msg.mode, room.mode);
+      const multiplayer = msg.multiplayer === true;
+      const oldRoomId = ws.roomId;
+      let target = room;
+
+      if (multiplayer) {
+        if (!startGame(room, mode)) return;
+      } else {
+        const targetRoomId = soloRoomKey(ws.sharedRoomId || oldRoomId, ws.user.id);
+        ws.roomId = targetRoomId;
+        target = rooms.get(targetRoomId);
+        target.upsertPlayer(ws.user);
+        if (!startGame(target, mode)) return;
+        if (oldRoomId && oldRoomId !== targetRoomId) broadcastPlayers(oldRoomId);
+      }
+
+      const kind = multiplayer ? "Multiplayer" : "Solo";
+      broadcastState(target, { notice: `${ws.user.name} started ${kind}. First to ${target.target} wins.` });
+      broadcastPlayers(target.id);
+      return;
+    }
 
     if (msg.type === "claim") {
       const result = room.claim(ws.user, msg.version, msg.ids);
@@ -259,7 +335,7 @@ wss.on("connection", (ws) => {
         safeSend(ws, { type: "claim_bad", ids: Array.isArray(msg.ids) ? msg.ids : [], reason: result.reason, stale: !!result.stale });
         if (result.stale) sendState(ws, room);
         // A wrong pick clears that player's streak, so everyone's list must refresh.
-        broadcast(ws.roomId, { type: "players", players: room.snapshot().players });
+        broadcastPlayers(room.id);
         return;
       }
       db.addPoint(room.id, result.player);
@@ -294,9 +370,8 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "again") {
-      if (!room.winner) return;
-      const allowed = ["easy", "medium", "hard"];
-      const mode = allowed.includes(msg.mode) ? msg.mode : room.mode;
+      if (room.phase !== "playing" || !room.winner) return;
+      const mode = requestedMode(msg.mode, room.mode);
       db.resetRoom(room.id);
       const snap = room.resetGame(mode);
       broadcastState(room, { notice: `New round. First to ${snap.target} wins.` });
@@ -304,11 +379,15 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "reshuffle") {
-      if (room.winner) return; // finished rounds accept no no-op reshuffle broadcast
+      if (room.phase !== "playing" || room.winner) return; // lobby and finished rounds accept no no-op reshuffle
       room.reshuffle();
       broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
       return;
     }
+  });
+
+  ws.on("close", () => {
+    if (ws.roomId) broadcastPlayers(ws.roomId);
   });
 
   safeSend(ws, { type: "error", message: "Send hello to join." });

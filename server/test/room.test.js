@@ -5,30 +5,59 @@ import { hasSet } from "../src/game/deck.js";
 
 const user = { id: "u1", name: "Tester" };
 
+function start(room, mode = "medium") {
+  assert.equal(room.start(mode).ok, true);
+}
+
+test("fresh room starts in lobby without exposing cards", () => {
+  const room = new Room("lobby-fresh");
+  const snap = room.snapshot();
+  assert.equal(snap.phase, "lobby");
+  assert.deepEqual(snap.board, []);
+  assert.equal(snap.deckCount, 0);
+  assert.equal(room.claim(user, room.version, [1, 2, 3]).ok, false);
+  assert.equal(room.hint().ok, false);
+});
+
+test("start resets match and enters playing", () => {
+  const room = new Room("lobby-start");
+  assert.equal(room.start("hard").ok, true);
+  assert.equal(room.phase, "playing");
+  assert.equal(room.mode, "hard");
+  assert.equal(room.winner, null);
+  assert.ok(room.board.length > 0);
+  assert.equal(room.start("easy").ok, false); // no resetting an active match
+});
+
 test("claim on a real set scores a point and refills", () => {
   const room = new Room("t1");
+  start(room);
   const set = hasSet(room.board);
   assert.ok(set, "board must contain a set");
   const before = room.board.length;
+  const versionBefore = room.version;
   const res = room.claim(user, room.version, set.map((c) => c.id));
   assert.equal(res.ok, true);
   assert.equal(res.player.points, 1);
   assert.equal(room.board.length, before);
-  assert.equal(room.version, 1);
+  assert.equal(room.version, versionBefore + 1);
 });
 
 test("claim on a non-set is rejected and scores nothing", () => {
   const room = new Room("t2");
+  start(room);
   const set = new Set(hasSet(room.board).map((c) => c.id));
   const notSet = room.board.filter((c) => !set.has(c.id)).slice(0, 3);
+  const versionBefore = room.version;
   const res = room.claim(user, room.version, notSet.map((c) => c.id));
   assert.equal(res.ok, false);
   assert.equal(room.players.size, 0);
-  assert.equal(room.version, 0);
+  assert.equal(room.version, versionBefore);
 });
 
 test("stale board version is rejected", () => {
   const room = new Room("t3");
+  start(room);
   const set = hasSet(room.board);
   const ids = set.map((c) => c.id);
   assert.equal(room.claim(user, room.version, ids).ok, true);
@@ -37,6 +66,7 @@ test("stale board version is rejected", () => {
 
 test("board always has a set after every claim (deck not exhausted)", () => {
   const room = new Room("t4");
+  start(room);
   for (let i = 0; i < 20 && room.deck.length > 3; i++) {
     const set = hasSet(room.board);
     assert.ok(set, `no set on iteration ${i}`);
@@ -46,16 +76,17 @@ test("board always has a set after every claim (deck not exhausted)", () => {
 
 test("claim reports speed and builds a streak, best stays the fastest", () => {
   const room = new Room("t6");
-  const start = room.boardSince;
+  start(room);
+  const startedAt = room.boardSince;
   const set1 = hasSet(room.board);
-  const r1 = room.claim(user, room.version, set1.map((c) => c.id), start + 3000);
+  const r1 = room.claim(user, room.version, set1.map((c) => c.id), startedAt + 3000);
   assert.equal(r1.ok, true);
   assert.equal(r1.ms, 3000);
   assert.equal(r1.streak, 1);
   assert.equal(r1.bestMs, 3000);
 
   const set2 = hasSet(room.board);
-  const r2 = room.claim(user, room.version, set2.map((c) => c.id), start + 5000);
+  const r2 = room.claim(user, room.version, set2.map((c) => c.id), startedAt + 5000);
   assert.equal(r2.streak, 2);
   assert.equal(r2.ms, 2000);
   assert.equal(r2.bestMs, 2000, "best time must be the fastest one");
@@ -63,6 +94,7 @@ test("claim reports speed and builds a streak, best stays the fastest", () => {
 
 test("a wrong pick resets the streak", () => {
   const room = new Room("t7");
+  start(room);
   const set = hasSet(room.board);
   room.claim(user, room.version, set.map((c) => c.id));
   assert.equal(room.players.get("u1").streak, 1);
@@ -76,12 +108,13 @@ test("a wrong pick resets the streak", () => {
 
 test("speed is measured from the moment the board became available", () => {
   const room = new Room("t8");
+  start(room);
   const set = hasSet(room.board);
-  const start = room.boardSince;
-  const r = room.claim(user, room.version, set.map((c) => c.id), start + 2500);
+  const startedAt = room.boardSince;
+  const r = room.claim(user, room.version, set.map((c) => c.id), startedAt + 2500);
   assert.equal(r.ms, 2500);
   const set2 = hasSet(room.board);
-  const r2 = room.claim(user, room.version, set2.map((c) => c.id), start + 4000);
+  const r2 = room.claim(user, room.version, set2.map((c) => c.id), startedAt + 4000);
   assert.equal(r2.ms, 1500, "the clock restarts after each claim");
 });
 
@@ -113,6 +146,7 @@ test("modes set the winning target and which cards are in play", () => {
 
 test("hint reveals a real set on the current board", () => {
   const room = new Room("hint1");
+  start(room);
   const hint = room.hint();
   assert.equal(hint.ok, true);
   assert.equal(hint.ids.length, 3);
@@ -127,6 +161,7 @@ test("reaching the target ends the round and blocks further claims", () => {
   process.env.SET_TARGET = "2";
   try {
     const room = new Room("t9");
+    start(room);
     for (let i = 0; i < 2; i++) {
       const set = hasSet(room.board);
       const r = room.claim(user, room.version, set.map((c) => c.id));
@@ -145,10 +180,37 @@ test("reaching the target ends the round and blocks further claims", () => {
   }
 });
 
+test("late joiner does not reset active match or existing scores", () => {
+  const room = new Room("late-join");
+  start(room);
+  const set = hasSet(room.board);
+  room.claim(user, room.version, set.map((c) => c.id));
+  const before = {
+    version: room.version,
+    board: room.board.map((c) => c.id),
+    deck: room.deck.map((c) => c.id),
+    boardSince: room.boardSince,
+    mode: room.mode,
+    winner: room.winner,
+  };
+  const existingPoints = room.playerRow(user.id).points;
+
+  const joiner = room.upsertPlayer({ id: "u2", name: "Late" });
+  assert.equal(joiner.points, 0);
+  assert.equal(room.playerRow(user.id).points, existingPoints);
+  assert.equal(room.version, before.version);
+  assert.deepEqual(room.board.map((c) => c.id), before.board);
+  assert.deepEqual(room.deck.map((c) => c.id), before.deck);
+  assert.equal(room.boardSince, before.boardSince);
+  assert.equal(room.mode, before.mode);
+  assert.equal(room.winner, before.winner);
+});
+
 test("resetGame clears points and the winner but keeps players", () => {
   process.env.SET_TARGET = "1";
   try {
     const room = new Room("t10");
+    start(room);
     const set = hasSet(room.board);
     room.claim(user, room.version, set.map((c) => c.id));
     assert.ok(room.winner);
@@ -219,6 +281,7 @@ test("score survives a real server restart (SQLite round trip)", async () => {
 
   const db1 = openDb(file);
   const first = new RoomStore({ load: (id) => db1.top(id, 50) }).get("live");
+  start(first);
   const set = hasSet(first.board);
   const res = first.claim(user, first.version, set.map((c) => c.id));
   assert.equal(res.ok, true);

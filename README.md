@@ -3,10 +3,12 @@
 Shared-board SET for Discord Activities (iframe). Server is authoritative.
 
 ## What it is
-- 12 cards on board, everyone in the same Activity instance sees the same board
+- **Lobby** on entry; choose **Solo** or **Multiplayer**, then start
+- 12 cards on board; multiplayer players in the same Activity instance share a board, solo uses a private board
 - pick 3 cards → server validates SET rule → score + board refills
-- first player to the target (default 10, `SET_TARGET` env, per-mode target otherwise) wins; the board freezes and **Play again** starts a fresh round
+- first player to the target (default 10, `SET_TARGET` env, per-mode target otherwise) wins; the board freezes and **Play again** restarts immediately
 - **modes**: easy (count=1 cards only, first to 7), medium (first to 10), hard (first to 15); choose mode when starting a new round
+- players joining an active multiplayer match join in progress without resetting it
 - each correct set reports its time in seconds; a streak counts consecutive correct sets (a wrong pick resets it)
 - **Hint**: server reveals a valid SET to you only — **1 hint per calendar day per player** (server local time, kept in SQLite)
 - scores stored in local SQLite (`server/data/set.db`) and reloaded after a server restart
