@@ -453,6 +453,7 @@ wss.on("connection", (ws) => {
       if (!isSoloRoom) return safeSend(ws, { type: "error", message: "Leave to lobby is only for solo." });
       const oldRoomId = ws.roomId;
       room.toLobby();
+      db.resetRoom(room.id);
       persistRoom(room);
       ws.roomId = sharedRoomId;
       const lobby = rooms.get(sharedRoomId);
