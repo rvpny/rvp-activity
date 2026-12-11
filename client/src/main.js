@@ -41,6 +41,7 @@ let phase = "lobby";
 let lastWinnerId = null;
 let winnerSoundReady = false;
 let hostId = null;
+let hintUsedToday = false;
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -66,13 +67,15 @@ function renderPlayers(players) {
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.className = "name";
-    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    name.textContent = p.name
+      + (p.id === auth.user.id ? " (you)" : "")
+      + (p.id === hostId ? " (host)" : "");
     const right = document.createElement("span");
     right.className = "right";
     if (p.streak >= 2) {
       const streak = document.createElement("span");
       streak.className = "streak";
-      streak.textContent = `×${p.streak}`;
+      streak.textContent = `x${p.streak}`;
       streak.title = `${p.streak} SET beruntun`;
       right.append(streak);
     }
@@ -105,7 +108,7 @@ function renderLeaderboard(scores) {
 }
 
 async function loadLeaderboard() {
-  leaderboardEl.innerHTML = `<li class="empty">Memuat…</li>`;
+  leaderboardEl.innerHTML = `<li class="empty">Memuat...</li>`;
   try {
     const res = await fetch(`${apiBase}/api/leaderboard/all`);
     if (!res.ok) throw new Error(`status ${res.status}`);
@@ -157,6 +160,12 @@ function updateHostControls() {
   soloBtn.disabled = !host;
   multiplayerBtn.disabled = !host;
   reshuffleBtn.disabled = !host;
+}
+
+function syncHintButton() {
+  hintBtn.disabled = hintUsedToday;
+  hintBtn.textContent = hintUsedToday ? "Hint habis" : "Hint";
+  hintBtn.title = hintUsedToday ? "Hint sudah dipakai hari ini" : "Tampilkan satu SET (sekali per hari)";
 }
 
 function syncMute() {
@@ -213,7 +222,7 @@ const board = new Board(document.getElementById("board"), (version, ids) => {
 });
 
 clearBtn.addEventListener("click", () => board.clearSelection());
-hintBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "hint" }); });
+hintBtn.addEventListener("click", () => { if (isPlaying() && !hintUsedToday) send({ type: "hint" }); });
 againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again", mode: againModeSelect.value }); });
 reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
 soloBtn.addEventListener("click", () => startMatch(false));
@@ -272,7 +281,7 @@ function connect() {
   });
   ws.addEventListener("close", () => {
     disconnectedSelection = [...board.selected];
-    setStatus("Terputus. Menghubungkan ulang…", "bad");
+    setStatus("Terputus. Menghubungkan ulang...", "bad");
     setTimeout(connect, 1200);
   });
   ws.addEventListener("message", (ev) => {
@@ -349,13 +358,15 @@ function handle(msg) {
     if (msg.won) roundFinished = true;
     const secs = (msg.ms / 1000).toFixed(1);
     const best = msg.bestMs != null ? (msg.bestMs / 1000).toFixed(1) : secs;
-    const streak = msg.streak >= 2 ? ` · streak ×${msg.streak}` : "";
+    const streak = msg.streak >= 2 ? ` · streak x${msg.streak}` : "";
     if (msg.won) setStatus(`Kamu menang! Yang pertama mencapai ${targetEl.textContent}.`, "good");
     else setStatus(`SET! ${secs}s${streak} · terbaik ${best}s`, "good");
     return;
   }
   if (msg.type === "hint") {
     if (msg.version !== board.version) return; // board moved on; ids are stale
+    hintUsedToday = true;
+    syncHintButton();
     board.flash("hint", msg.ids);
     setStatus("Hint: 3 kartu ditandai.", "info");
     setTimeout(() => board.clearHints(), 1800);
@@ -363,6 +374,7 @@ function handle(msg) {
   }
   if (msg.type === "hint_bad") {
     if (roundFinished || msg.reason === "Round finished. Start a new one.") return;
+    if (msg.reason === "One hint per day.") { hintUsedToday = true; syncHintButton(); }
     setStatus(msg.reason || "Hint tidak tersedia.", "bad");
     return;
   }
@@ -430,4 +442,5 @@ async function start() {
 }
 
 syncMute();
+syncHintButton();
 start();
