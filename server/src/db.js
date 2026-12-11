@@ -25,10 +25,18 @@ export function openDb(file) {
       user_id TEXT PRIMARY KEY,
       last_date TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS all_time_scores (
+      user_id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      points INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
+    );
   `);
   return {
     addPoint(roomId, user) {
       const now = Date.now();
+      const id = String(user.id);
+      const name = String(user.name).slice(0, 32);
       db.prepare(`
         INSERT INTO scores(room_id,user_id,name,points,updated_at)
         VALUES(?,?,?,?,?)
@@ -36,12 +44,25 @@ export function openDb(file) {
           name=excluded.name,
           points=points+1,
           updated_at=excluded.updated_at
-      `).run(String(roomId), String(user.id), String(user.name).slice(0, 32), 1, now);
+      `).run(String(roomId), id, name, 1, now);
+      db.prepare(`
+        INSERT INTO all_time_scores(user_id,name,points,updated_at)
+        VALUES(?,?,?,?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          name=excluded.name,
+          points=points+1,
+          updated_at=excluded.updated_at
+      `).run(id, name, 1, now);
     },
     top(roomId, limit = 10) {
       return db.prepare(
         `SELECT user_id as id, name, points FROM scores WHERE room_id=? ORDER BY points DESC, updated_at DESC LIMIT ?`
       ).all(String(roomId), limit);
+    },
+    topAll(limit = 20) {
+      return db.prepare(
+        `SELECT user_id as id, name, points FROM all_time_scores ORDER BY points DESC, updated_at DESC LIMIT ?`
+      ).all(limit);
     },
     resetRoom(roomId) {
       db.prepare(`DELETE FROM scores WHERE room_id=?`).run(String(roomId));

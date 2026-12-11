@@ -107,6 +107,15 @@ h1 {
 }
 .panel h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8b5a2b; }
 .panel p { margin: 0 0 10px; line-height: 1.45; font-size: 14px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tab {
+  flex: 1; min-height: 36px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: #fffdf8; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; cursor: pointer;
+}
+.tab.active { background: #1e6b5a; color: #f6fff8; border-color: #12483d; }
+.tab:focus-visible { outline: 3px solid #175d4f; outline-offset: 2px; }
+.panel-note { margin: 0 0 8px; }
 .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 13px; color: #3f4954; }
 .legend span { display: inline-block; width: 52px; color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
 .players { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 232px; overflow-y: auto; }

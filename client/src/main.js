@@ -22,6 +22,11 @@ const soloBtn = document.getElementById("solo");
 const multiplayerBtn = document.getElementById("multiplayer");
 const muteBtn = document.getElementById("mute");
 const confettiEl = document.getElementById("confetti");
+const tabPlayersBtn = document.getElementById("tab-players");
+const tabLeaderboardBtn = document.getElementById("tab-leaderboard");
+const panelPlayers = document.getElementById("panel-players");
+const panelLeaderboard = document.getElementById("panel-leaderboard");
+const leaderboardEl = document.getElementById("leaderboard");
 
 const params = new URLSearchParams(location.search);
 const isDiscord = params.has("frame_id");
@@ -78,6 +83,48 @@ function renderPlayers(players) {
     li.append(name, right);
     playersEl.appendChild(li);
   }
+}
+
+function renderLeaderboard(scores) {
+  leaderboardEl.innerHTML = "";
+  if (!scores || scores.length === 0) {
+    leaderboardEl.innerHTML = `<li class="empty">Belum ada skor.</li>`;
+    return;
+  }
+  for (const p of scores) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    const pts = document.createElement("span");
+    pts.className = "pts";
+    pts.textContent = String(p.points);
+    li.append(name, pts);
+    leaderboardEl.appendChild(li);
+  }
+}
+
+async function loadLeaderboard() {
+  leaderboardEl.innerHTML = `<li class="empty">Memuat…</li>`;
+  try {
+    const res = await fetch(`${apiBase}/api/leaderboard/all`);
+    if (!res.ok) throw new Error(`status ${res.status}`);
+    const data = await res.json();
+    renderLeaderboard(data.scores || []);
+  } catch {
+    leaderboardEl.innerHTML = `<li class="empty">Gagal memuat papan skor.</li>`;
+  }
+}
+
+function showTab(name) {
+  const showPlayers = name === "players";
+  tabPlayersBtn.classList.toggle("active", showPlayers);
+  tabLeaderboardBtn.classList.toggle("active", !showPlayers);
+  tabPlayersBtn.setAttribute("aria-selected", String(showPlayers));
+  tabLeaderboardBtn.setAttribute("aria-selected", String(!showPlayers));
+  panelPlayers.hidden = !showPlayers;
+  panelLeaderboard.hidden = showPlayers;
+  if (!showPlayers) loadLeaderboard();
 }
 
 function renderConnected(connected) {
@@ -172,6 +219,8 @@ reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
 muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
+tabPlayersBtn.addEventListener("click", () => showTab("players"));
+tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));
 
 document.addEventListener("click", (event) => {
   const target = event.target;

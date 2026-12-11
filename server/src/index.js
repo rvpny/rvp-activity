@@ -49,6 +49,10 @@ app.get("/api/leaderboard", (req, res) => {
   res.json({ room, scores: db.top(room, 20) });
 });
 
+app.get("/api/leaderboard/all", (_req, res) => {
+  res.json({ scores: db.topAll(20) });
+});
+
 app.get("/terms-of-service", (_req, res) => {
   res.type("html").send(`<!doctype html>
 <html lang="id">

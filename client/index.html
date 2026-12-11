@@ -71,8 +71,17 @@
 
             <aside class="side">
               <div class="panel">
-                <h2>Pemain</h2>
-                <ul id="players" class="players"></ul>
+                <div class="tabs" role="tablist" aria-label="Panel samping">
+                  <button id="tab-players" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-players">Pemain</button>
+                  <button id="tab-leaderboard" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-leaderboard">Papan skor</button>
+                </div>
+                <div id="panel-players" role="tabpanel" aria-labelledby="tab-players">
+                  <ul id="players" class="players"></ul>
+                </div>
+                <div id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
+                  <p class="help panel-note">Skor total sepanjang waktu.</p>
+                  <ul id="leaderboard" class="players"></ul>
+                </div>
               </div>
               <div class="panel">
                 <h2>Cara main</h2>
