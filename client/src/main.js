@@ -1,7 +1,7 @@
 import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
-import { playSfx } from "./sfx.js";
+import { isMuted, playSfx, toggleMuted } from "./sfx.js";
 
 const statusEl = document.getElementById("status");
 const playersEl = document.getElementById("players");
@@ -20,6 +20,8 @@ const gameEl = document.getElementById("game");
 const lobbyPlayersEl = document.getElementById("lobby-players");
 const soloBtn = document.getElementById("solo");
 const multiplayerBtn = document.getElementById("multiplayer");
+const muteBtn = document.getElementById("mute");
+const confettiEl = document.getElementById("confetti");
 
 const params = new URLSearchParams(location.search);
 const isDiscord = params.has("frame_id");
@@ -110,6 +112,28 @@ function updateHostControls() {
   reshuffleBtn.disabled = !host;
 }
 
+function syncMute() {
+  const muted = isMuted();
+  muteBtn.textContent = muted ? "Suara: off" : "Suara: on";
+  muteBtn.setAttribute("aria-pressed", String(muted));
+  muteBtn.title = muted ? "Nyalakan suara" : "Matikan suara";
+}
+
+function burstConfetti() {
+  confettiEl.innerHTML = "";
+  const colors = ["#d4544a", "#2a8a63", "#7a5ab8", "#e6c24d", "#4a90d9"];
+  for (let i = 0; i < 36; i++) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = `${8 + Math.random() * 84}%`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.animationDelay = `${Math.random() * 0.25}s`;
+    piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+    confettiEl.appendChild(piece);
+  }
+  setTimeout(() => { confettiEl.innerHTML = ""; }, 1800);
+}
+
 function setView(value) {
   phase = value === "playing" ? "playing" : "lobby";
   lobbyEl.hidden = phase === "playing";
@@ -147,6 +171,7 @@ againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again"
 reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
+muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
 
 document.addEventListener("click", (event) => {
   const target = event.target;
@@ -222,7 +247,9 @@ function handle(msg) {
 
     const winnerId = msg.winner ? msg.winner.id : null;
     if (winnerSoundReady && winnerId && winnerId !== lastWinnerId) {
-      playSfx(winnerId === auth.user.id ? "win" : "lose");
+      const won = winnerId === auth.user.id;
+      playSfx(won ? "win" : "lose");
+      if (won) burstConfetti();
     }
     lastWinnerId = winnerId;
     winnerSoundReady = true;
@@ -353,4 +380,5 @@ async function start() {
   connect();
 }
 
+syncMute();
 start();

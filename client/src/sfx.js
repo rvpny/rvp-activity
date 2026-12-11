@@ -1,4 +1,30 @@
 let audioContext = null;
+let muted = false;
+
+try {
+  muted = typeof localStorage !== "undefined" && localStorage.getItem("rvp-muted") === "1";
+} catch {
+  muted = false;
+}
+
+export function isMuted() {
+  return muted;
+}
+
+export function setMuted(value) {
+  muted = !!value;
+  try { localStorage.setItem("rvp-muted", muted ? "1" : "0"); } catch { /* ignore */ }
+}
+
+export function toggleMuted() {
+  setMuted(!muted);
+  return muted;
+}
+
+export function __resetAudioForTest() {
+  audioContext = null;
+  muted = false;
+}
 
 function getAudioContext() {
   if (typeof window === "undefined" || !window.AudioContext) return null;
@@ -29,6 +55,7 @@ function playTone(context, frequency, duration, offset = 0, type = "sine", volum
 }
 
 export function playSfx(name) {
+  if (muted) return;
   try {
     const context = getAudioContext();
     if (!context) return;
