@@ -105,6 +105,7 @@ export class Room {
       deck: this.deck,
       winner: this.winner,
       boardSince: this.boardSince,
+      players: [...this.players.entries()].map(([id, p]) => ({ id, ...p })),
     };
   }
 
@@ -132,6 +133,17 @@ export class Room {
     this.winner = state.winner && typeof state.winner === "object"
       ? { id: String(state.winner.id || ""), name: String(state.winner.name || "Player").slice(0, 32), points: Number(state.winner.points) || 0 }
       : null;
+    // Restore player streak/bestMs from persisted state
+    if (Array.isArray(state.players)) {
+      for (const p of state.players) {
+        if (!p || typeof p !== "object" || !p.id) continue;
+        const existing = this.players.get(String(p.id));
+        if (existing) {
+          existing.streak = Number(p.streak) || 0;
+          existing.bestMs = p.bestMs != null ? Number(p.bestMs) : null;
+        }
+      }
+    }
     if (this.phase === "lobby") {
       this.board = [];
       this.deck = [];
