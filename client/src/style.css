@@ -24,19 +24,9 @@ body {
     radial-gradient(700px 520px at 50% 120%, #cbb4f5 0, transparent 65%),
     var(--bg);
   min-height: 100vh;
-  /* No page scrolling: the whole layout must fit the viewport. */
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
 }
-#app {
-  max-width: 1180px; margin: 0 auto; padding: 20px 18px 28px;
-  height: 100%; display: flex; flex-direction: column;
-}
-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#game { min-height: 0; }
-.layout { min-height: 0; }
-.top { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 14px; flex-wrap: wrap; }
+#app { max-width: 980px; margin: 0 auto; padding: 14px 16px 24px; }
+.top { display: flex; justify-content: space-between; gap: 12px; align-items: end; margin-bottom: 10px; flex-wrap: wrap; }
 .eyebrow {
   margin: 0 0 4px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
   color: #175d4f; font-weight: 800;
@@ -57,17 +47,17 @@ h1 {
 .pill-btn:hover { filter: brightness(0.98); }
 .layout { display: grid; grid-template-columns: minmax(0, 560px) 280px; gap: 18px; align-items: start; justify-content: center; }
 .status {
-  padding: 10px 16px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; font-weight: 600;
-  border: 1px solid var(--line); background: #f7f1e4; color: var(--muted); min-height: 42px;
+  padding: 8px 14px; border-radius: 12px; margin-bottom: 10px; font-size: 13px; font-weight: 600;
+  border: 1px solid var(--line); background: #f7f1e4; color: var(--muted);
   display: flex; align-items: center;
 }
 .status[data-tone="good"] { background: #ddf7e9; color: #15684a; border-color: #a9e0c3; }
 .status[data-tone="bad"] { background: #ffe6e2; color: #a5362c; border-color: #f5bdb5; }
 .board {
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px;
 }.card {
   appearance: none; border: 2px solid #e8e0d0; background: var(--card);
-  border-radius: 22px; padding: 12px; cursor: pointer; box-shadow: var(--shadow);
+  border-radius: 22px; padding: 9px; cursor: pointer; box-shadow: var(--shadow);
   display: flex; align-items: center; justify-content: center; position: relative;
   transition: transform 130ms cubic-bezier(.2,.8,.2,1), border-color 130ms ease, box-shadow 130ms ease, opacity 180ms ease;
   touch-action: manipulation; aspect-ratio: 1 / 1;
@@ -88,7 +78,7 @@ h1 {
 @keyframes hintPulse { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-5px)} }
 .card svg { width: 100%; height: 100%; max-width: 120px; max-height: 120px; display: block; position: relative; }
 @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
-.actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .lobby { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
 .lobby p { color: var(--muted); }
 .lobby-players h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8b5a2b; }
@@ -113,7 +103,7 @@ h1 {
 .side { display: grid; gap: 12px; }
 .panel {
   background: rgba(255, 253, 248, .92); border: 1px solid var(--line); border-radius: 16px;
-  padding: 16px; box-shadow: 0 2px 0 rgba(0,0,0,.03);
+  padding: 12px; box-shadow: 0 2px 0 rgba(0,0,0,.03);
 }
 .panel h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #8b5a2b; }
 .panel p { margin: 0 0 10px; line-height: 1.45; font-size: 14px; }
@@ -128,7 +118,7 @@ h1 {
 .panel-note { margin: 0 0 8px; }
 .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; font-size: 13px; color: #3f4954; }
 .legend span { display: inline-block; width: 52px; color: var(--muted); font-family: var(--mono); font-size: 11px; text-transform: uppercase; }
-.players { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 232px; overflow-y: auto; }
+.players { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
 .players li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 7px 0; border-bottom: 1px dashed #e6e1d6; }
 .players li:last-child { border-bottom: 0; }
 .players .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -140,7 +130,7 @@ h1 {
 .players .pts { font-variant-numeric: tabular-nums; color: #14835a; font-weight: 800; }
 .players .empty { color: var(--muted); font-size: 13px; border: 0; }
 @media (max-width: 920px) {
-  .layout { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  .layout { grid-template-columns: minmax(0, 480px); justify-content: center; }
   .side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
@@ -161,19 +151,21 @@ h1 {
 }
 /* Short screens (phone in an Activity sheet, small laptops): shrink chrome, keep the board on one screen. */
 @media (max-height: 700px) {
-  #app { padding-top: 6px; padding-bottom: 8px; }
-  .top { margin-bottom: 8px; }
-  h1 { font-size: 26px; }
+  #app { padding-top: 4px; padding-bottom: 8px; }
+  .top { margin-bottom: 6px; }
+  h1 { font-size: 24px; }
   .eyebrow { display: none; }
-  .status { min-height: 32px; padding: 6px 10px; margin-bottom: 8px; }
+  .status { padding: 5px 10px; margin-bottom: 6px; font-size: 12px; }
+  .board { gap: 6px; }
+  .card { padding: 6px; }
   .players { max-height: 140px; }
 }
 /* Very short screens: compress cards so nothing is cut off. */
 @media (max-height: 560px) {
-  .layout { grid-template-columns: minmax(0, 420px) 240px; }
-  .board { gap: 6px; }
-  .card { padding: 5px; border-radius: 14px; }
-  .card::before { border-radius: 10px; }
+  .layout { grid-template-columns: minmax(0, 400px) 220px; }
+  .board { gap: 4px; }
+  .card { padding: 4px; border-radius: 12px; }
+  .card::before { border-radius: 8px; }
 }
 /* Narrow phones: hide deck count (least useful) to keep board on-screen. */
 @media (max-width: 380px) {
