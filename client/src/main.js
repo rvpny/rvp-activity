@@ -5,7 +5,6 @@ import { playSfx } from "./sfx.js";
 
 const statusEl = document.getElementById("status");
 const playersEl = document.getElementById("players");
-const nameEl = document.getElementById("hud-name");
 const scoreEl = document.getElementById("hud-score");
 const deckEl = document.getElementById("hud-deck");
 const targetEl = document.getElementById("hud-target");
@@ -334,7 +333,6 @@ async function setupDiscord() {
   const authResult = await discordSdk.commands.authenticate({ access_token });
   if (!authResult) throw new Error("Discord authenticate failed");
   auth = authResult;
-  nameEl.textContent = auth.user.global_name || auth.user.username || "Player";
 }
 
 async function start() {
@@ -345,12 +343,10 @@ async function start() {
     } else {
       // ?room=name lets you test several "instances" locally; default keeps one shared dev room.
       instanceId = params.get("room") || null;
-      nameEl.textContent = "Mode lokal";
       setStatus("Mode lokal (tanpa Discord SDK). Buka dalam Discord untuk autentikasi nyata.", "info");
     }
   } catch (err) {
     console.error(err);
-    nameEl.textContent = "Offline";
     setStatus(`Otorisasi gagal: ${err.message}. Menjalankan mode lokal.`, "bad");
     // Fall through to local mode so UI is still testable.
   }

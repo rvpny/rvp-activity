@@ -42,7 +42,6 @@ h1 {
   padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--muted);
   box-shadow: 0 2px 0 rgba(0,0,0,.04);
 }
-.pill:first-child { color: #175d4f; }
 .pill strong { color: var(--ink); font-variant-numeric: tabular-nums; font-size: 16px; }
 .layout { display: grid; grid-template-columns: minmax(0, 560px) 280px; gap: 18px; align-items: start; justify-content: center; }
 .status {
