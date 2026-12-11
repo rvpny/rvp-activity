@@ -1,5 +1,10 @@
 import { isSet, hasSet, dealRound, refill, normalizeMode, MODES } from "./deck.js";
 
+function isCard(value) {
+  return value && Number.isInteger(value.id) && Number.isInteger(value.count)
+    && typeof value.shape === "string" && typeof value.color === "string" && typeof value.fill === "string";
+}
+
 export class Room {
   constructor(id, mode = "medium") {
     this.id = id;
@@ -82,6 +87,51 @@ export class Room {
     };
   }
 
+  persistable() {
+    return {
+      phase: this.phase,
+      mode: this.mode,
+      version: this.version,
+      board: this.board,
+      deck: this.deck,
+      winner: this.winner,
+      boardSince: this.boardSince,
+    };
+  }
+
+  restore(state) {
+    if (!state || typeof state !== "object") return false;
+    const phase = state.phase === "playing" ? "playing" : "lobby";
+    const mode = normalizeMode(state.mode);
+    const board = Array.isArray(state.board) && state.board.every(isCard) ? state.board : null;
+    const deck = Array.isArray(state.deck) && state.deck.every(isCard) ? state.deck : null;
+    if (!board || !deck) return false;
+    const ids = new Set();
+    for (const c of [...board, ...deck]) {
+      if (ids.has(c.id)) return false;
+      ids.add(c.id);
+    }
+    const expected = mode === "easy" ? 27 : 81;
+    if (ids.size !== expected) return false;
+    this.phase = phase;
+    this.mode = mode;
+    this.version = Number.isInteger(state.version) && state.version >= 0 ? state.version : 0;
+    this.board = board;
+    this.deck = deck;
+    // Restart timer after restore so downtime doesn't count as solve time.
+    this.boardSince = Date.now();
+    this.winner = state.winner && typeof state.winner === "object"
+      ? { id: String(state.winner.id || ""), name: String(state.winner.name || "Player").slice(0, 32), points: Number(state.winner.points) || 0 }
+      : null;
+    if (this.phase === "lobby") {
+      this.board = [];
+      this.deck = [];
+      this.winner = null;
+      this.version = 0;
+    }
+    return true;
+  }
+
   // Finds a real SET on the current board. The once-per-day limit lives in db.hint_usage.
   hint() {
     if (this.phase !== "playing") return { ok: false, reason: "Lobby. Start a game first." };
@@ -162,31 +212,41 @@ export class Room {
 }
 
 export class RoomStore {
-  constructor({ max = 100, load = () => [] } = {}) {
+  constructor({ max = 100, load = () => [], loadState = () => null } = {}) {
     this.rooms = new Map();
     this.max = max;
     this.load = load;
+    this.loadState = loadState;
   }
   get(id) {
     const key = String(id || "local");
     let room = this.rooms.get(key);
     if (!room) {
       if (this.rooms.size >= this.max) {
-        // Evict the least recently used room; scores already live in SQLite.
+        // Evict the least recently used room; scores/state already live in SQLite.
         let oldestKey = null;
         let oldest = Infinity;
         for (const [k, r] of this.rooms) if (r.touchedAt < oldest) { oldest = r.touchedAt; oldestKey = k; }
         if (oldestKey) this.rooms.delete(oldestKey);
       }
       room = new Room(key);
+      let restored = false;
+      try {
+        const state = this.loadState(key);
+        if (state) restored = room.restore(state);
+      } catch (err) {
+        console.error("room state load failed:", err.message);
+      }
       // Scores survive server restarts: seed from SQLite on first touch of a room.
       try {
         for (const row of this.load(key) || []) room.upsertPlayer({ id: row.id, name: row.name }, row.points);
         // A stored score that already reached the target means the round ended before the restart.
-        const top = [...room.players.values()].sort((a, b) => b.points - a.points)[0];
-        if (top && top.points >= room.target) {
-          room.phase = "playing";
-          room.winner = { id: top.id, name: top.name, points: top.points };
+        if (!restored) {
+          const top = [...room.players.values()].sort((a, b) => b.points - a.points)[0];
+          if (top && top.points >= room.target) {
+            room.phase = "playing";
+            room.winner = { id: top.id, name: top.name, points: top.points };
+          }
         }
       } catch (err) {
         console.error("score load failed:", err.message);

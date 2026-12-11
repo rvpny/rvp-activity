@@ -22,7 +22,15 @@ app.use((req, _res, next) => {
 });
 
 const db = openDb(DATA_DB);
-const rooms = new RoomStore({ load: (roomId) => db.top(roomId, 50) });
+const rooms = new RoomStore({
+  load: (roomId) => db.top(roomId, 50),
+  loadState: (roomId) => db.loadRoomState(roomId),
+});
+
+function persistRoom(room) {
+  if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
+  else db.clearRoomState(room.id);
+}
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
@@ -219,6 +227,7 @@ function startGame(room, mode = room.mode) {
   if (room.phase !== "lobby") return false;
   db.resetRoom(room.id);
   room.start(mode);
+  persistRoom(room);
   return true;
 }
 
@@ -380,6 +389,7 @@ wss.on("connection", (ws) => {
         return;
       }
       db.addPoint(room.id, result.player);
+      persistRoom(room);
       safeSend(ws, {
         type: "claim_ok",
         ids: result.ids,
@@ -391,7 +401,7 @@ wss.on("connection", (ws) => {
         won: !!result.won,
       });
       const secs = (result.ms / 1000).toFixed(1);
-      const streak = result.streak >= 2 ? ` · streak ×${result.streak}` : "";
+      const streak = result.streak >= 2 ? ` · streak x${result.streak}` : "";
       const notice = result.won
         ? `${result.player.name} wins! First to ${room.target}.`
         : `${result.player.name} found a SET in ${secs}s${streak}`;
@@ -417,6 +427,7 @@ wss.on("connection", (ws) => {
       const mode = requestedMode(msg.mode, room.mode);
       db.resetRoom(room.id);
       const snap = room.resetGame(mode);
+      persistRoom(room);
       broadcastState(room, { notice: `New round. First to ${snap.target} wins.` });
       return;
     }
@@ -429,6 +440,7 @@ wss.on("connection", (ws) => {
       }
       if (!allowRate(ws, "reshuffle")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       room.reshuffle();
+      persistRoom(room);
       broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
       return;
     }

@@ -31,6 +31,11 @@ export function openDb(file) {
       points INTEGER NOT NULL DEFAULT 0,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS room_state (
+      room_id TEXT PRIMARY KEY,
+      state_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `);
   return {
     addPoint(roomId, user) {
@@ -66,6 +71,20 @@ export function openDb(file) {
     },
     resetRoom(roomId) {
       db.prepare(`DELETE FROM scores WHERE room_id=?`).run(String(roomId));
+    },
+    saveRoomState(roomId, state) {
+      db.prepare(`
+        INSERT INTO room_state(room_id,state_json,updated_at) VALUES(?,?,?)
+        ON CONFLICT(room_id) DO UPDATE SET state_json=excluded.state_json, updated_at=excluded.updated_at
+      `).run(String(roomId), JSON.stringify(state), Date.now());
+    },
+    loadRoomState(roomId) {
+      const row = db.prepare(`SELECT state_json FROM room_state WHERE room_id=?`).get(String(roomId));
+      if (!row || typeof row.state_json !== "string") return null;
+      try { return JSON.parse(row.state_json); } catch { return null; }
+    },
+    clearRoomState(roomId) {
+      db.prepare(`DELETE FROM room_state WHERE room_id=?`).run(String(roomId));
     },
     useHintToday(userId) {
       const id = String(userId);
