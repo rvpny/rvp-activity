@@ -42,6 +42,8 @@ let lastWinnerId = null;
 let winnerSoundReady = false;
 let hostId = null;
 let hintUsedToday = false;
+let isSoloRoom = false;
+const leaveBtn = document.getElementById("leave");
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -160,6 +162,7 @@ function updateHostControls() {
   soloBtn.disabled = !host;
   multiplayerBtn.disabled = !host;
   reshuffleBtn.disabled = !host;
+  leaveBtn.hidden = !(phase === "playing" && isSoloRoom);
 }
 
 function syncHintButton() {
@@ -200,6 +203,7 @@ function setView(value) {
     againBtn.hidden = true;
     reshuffleBtn.hidden = true;
     againModeWrap.hidden = true;
+    leaveBtn.hidden = true;
     roundFinished = false;
   }
 }
@@ -225,6 +229,11 @@ clearBtn.addEventListener("click", () => board.clearSelection());
 hintBtn.addEventListener("click", () => { if (isPlaying() && !hintUsedToday) send({ type: "hint" }); });
 againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again", mode: againModeSelect.value }); });
 reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
+leaveBtn.addEventListener("click", () => {
+  if (!isPlaying() || !isSoloRoom) return;
+  if (!window.confirm("Kembali ke lobby? Progres ronde solo ini akan berhenti.")) return;
+  send({ type: "leave" });
+});
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
 muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
@@ -295,6 +304,7 @@ function handle(msg) {
   if (msg.type === "state") {
     const playing = msg.phase === "playing";
     hostId = msg.hostId || null;
+    isSoloRoom = !!msg.solo;
     setView(msg.phase || "lobby");
     renderConnected(msg.connected || []);
     renderPlayers(msg.players || []);
@@ -322,9 +332,11 @@ function handle(msg) {
       reshuffleBtn.hidden = !!msg.winner;
       clearBtn.hidden = !!msg.winner;
       hintBtn.hidden = !!msg.winner;
+      leaveBtn.hidden = !isSoloRoom;
       board.setLocked(roundFinished);
     } else {
       board.clearSelection();
+      leaveBtn.hidden = true;
     }
 
     if (msg.mode) {

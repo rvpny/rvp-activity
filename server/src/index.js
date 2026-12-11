@@ -241,7 +241,7 @@ function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
-const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250 };
+const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750 };
 function allowRate(ws, type) {
   const ms = RATE_MS[type];
   if (!ms) return true;
@@ -335,8 +335,8 @@ wss.on("connection", (ws) => {
       ws.user = { id, name };
       room.upsertPlayer(ws.user);
       const notice = room.phase === "lobby"
-        ? `Room ${room.id}. Choose Solo or Multiplayer.`
-        : `Room ${room.id}. Match in progress.`;
+        ? "Pilih Solo atau Multiplayer."
+        : "Match sedang berjalan.";
       sendState(ws, room, { notice });
       if (oldRoomId && oldRoomId !== roomKey) broadcastPlayers(oldRoomId);
       broadcastPlayers(roomKey);
@@ -442,6 +442,24 @@ wss.on("connection", (ws) => {
       room.reshuffle();
       persistRoom(room);
       broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
+      return;
+    }
+
+    if (msg.type === "leave") {
+      if (!allowRate(ws, "leave")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
+      if (room.phase !== "playing") return;
+      const sharedRoomId = ws.sharedRoomId || cleanRoomKey(room.id.replace(/-solo-[^-]+$/, ""));
+      const isSoloRoom = room.id === soloRoomKey(sharedRoomId, ws.user.id);
+      if (!isSoloRoom) return safeSend(ws, { type: "error", message: "Leave to lobby is only for solo." });
+      const oldRoomId = ws.roomId;
+      room.toLobby();
+      persistRoom(room);
+      ws.roomId = sharedRoomId;
+      const lobby = rooms.get(sharedRoomId);
+      lobby.upsertPlayer(ws.user);
+      sendState(ws, lobby, { notice: "Kembali ke lobby." });
+      if (oldRoomId && oldRoomId !== sharedRoomId) broadcastPlayers(oldRoomId);
+      broadcastPlayers(sharedRoomId);
       return;
     }
   });

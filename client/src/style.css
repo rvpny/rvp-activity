@@ -24,8 +24,18 @@ body {
     radial-gradient(700px 520px at 50% 120%, #cbb4f5 0, transparent 65%),
     var(--bg);
   min-height: 100vh;
+  /* No page scrolling: the whole layout must fit the viewport. */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
-#app { max-width: 1180px; margin: 0 auto; padding: 20px 18px 28px; }
+#app {
+  max-width: 1180px; margin: 0 auto; padding: 20px 18px 28px;
+  height: 100%; display: flex; flex-direction: column;
+}
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#game { min-height: 0; }
+.layout { min-height: 0; }
 .top { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 14px; flex-wrap: wrap; }
 .eyebrow {
   margin: 0 0 4px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
@@ -151,11 +161,19 @@ h1 {
 }
 /* Short screens (phone in an Activity sheet, small laptops): shrink chrome, keep the board on one screen. */
 @media (max-height: 700px) {
-  #app { padding-top: 6px; }
+  #app { padding-top: 6px; padding-bottom: 8px; }
   .top { margin-bottom: 8px; }
   h1 { font-size: 26px; }
   .eyebrow { display: none; }
   .status { min-height: 32px; padding: 6px 10px; margin-bottom: 8px; }
+  .players { max-height: 140px; }
+}
+/* Very short screens: compress cards so nothing is cut off. */
+@media (max-height: 560px) {
+  .layout { grid-template-columns: minmax(0, 420px) 240px; }
+  .board { gap: 6px; }
+  .card { padding: 5px; border-radius: 14px; }
+  .card::before { border-radius: 10px; }
 }
 /* Narrow phones: hide deck count (least useful) to keep board on-screen. */
 @media (max-width: 380px) {

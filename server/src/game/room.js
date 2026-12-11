@@ -24,6 +24,14 @@ export class Room {
     this.winner = null;
   }
 
+  toLobby() {
+    this.phase = "lobby";
+    this.board = [];
+    this.deck = [];
+    this.winner = null;
+    this.version += 1;
+  }
+
   get target() {
     return Number(process.env.SET_TARGET || MODES[this.mode].target);
   }
@@ -80,6 +88,7 @@ export class Room {
       mode: this.mode,
       phase: this.phase,
       winner: this.winner,
+      solo: /-solo-[^-]+$/.test(this.id),
       players: [...this.players.values()]
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
         .slice(0, 10)
