@@ -1,6 +1,7 @@
 import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
+import { playSfx } from "./sfx.js";
 
 const statusEl = document.getElementById("status");
 const playersEl = document.getElementById("players");
@@ -31,6 +32,9 @@ let instanceId = null;
 let disconnectedSelection = [];
 let roundFinished = false;
 let phase = "lobby";
+let lastWinnerId = null;
+let winnerSoundReady = false;
+let hostId = null;
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -49,7 +53,7 @@ function setStatus(text, tone = "info") {
 function renderPlayers(players) {
   playersEl.innerHTML = "";
   if (!players || players.length === 0) {
-    playersEl.innerHTML = `<li class="empty">No scores yet.</li>`;
+    playersEl.innerHTML = `<li class="empty">Belum ada skor.</li>`;
     return;
   }
   for (const p of players) {
@@ -63,7 +67,7 @@ function renderPlayers(players) {
       const streak = document.createElement("span");
       streak.className = "streak";
       streak.textContent = `×${p.streak}`;
-      streak.title = `${p.streak} correct sets in a row`;
+      streak.title = `${p.streak} SET beruntun`;
       right.append(streak);
     }
     const pts = document.createElement("span");
@@ -80,7 +84,7 @@ function renderConnected(connected) {
   if (!connected || connected.length === 0) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "No players yet.";
+    empty.textContent = "Belum ada pemain.";
     lobbyPlayersEl.appendChild(empty);
     return;
   }
@@ -88,10 +92,23 @@ function renderConnected(connected) {
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.className = "name";
-    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    name.textContent = p.name
+      + (p.id === auth.user.id ? " (you)" : "")
+      + (p.id === hostId ? " (host)" : "");
     li.appendChild(name);
     lobbyPlayersEl.appendChild(li);
   }
+}
+
+function isHost() {
+  return !!hostId && hostId === auth.user.id;
+}
+
+function updateHostControls() {
+  const host = isHost();
+  soloBtn.disabled = !host;
+  multiplayerBtn.disabled = !host;
+  reshuffleBtn.disabled = !host;
 }
 
 function setView(value) {
@@ -113,6 +130,7 @@ function isPlaying() {
 }
 
 function startMatch(multiplayer) {
+  if (!isHost()) return;
   send({ type: "start", multiplayer, mode: modeSelect.value });
 }
 
@@ -120,16 +138,24 @@ const board = new Board(document.getElementById("board"), (version, ids) => {
   if (!isPlaying() || !send({ type: "claim", version, ids })) {
     board.clearSelection();
     board.setLocked(false);
-    setStatus(isPlaying() ? "Disconnected. Pick again after reconnect." : "Lobby. Start a game first.", "bad");
+    setStatus(isPlaying() ? "Terputus. Pilih lagi setelah tersambung." : "Lobby. Mulai game dulu.", "bad");
   }
 });
 
 clearBtn.addEventListener("click", () => board.clearSelection());
 hintBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "hint" }); });
 againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again", mode: againModeSelect.value }); });
-reshuffleBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "reshuffle" }); });
+reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
+
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+  const button = target.closest("button");
+  if (!button || button.classList.contains("card")) return; // cards already play `pick`
+  playSfx("click");
+});
 
 document.addEventListener("keydown", (event) => {
   if (!isPlaying()) return;
@@ -146,7 +172,7 @@ document.addEventListener("keydown", (event) => {
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === "h") { event.preventDefault(); if (!roundFinished) send({ type: "hint" }); return; }
-  if (key === "r") { event.preventDefault(); if (!roundFinished) send({ type: "reshuffle" }); return; }
+  if (key === "r") { event.preventDefault(); if (!roundFinished && isHost()) send({ type: "reshuffle" }); return; }
 
   const cardIndex = CARD_KEYS.indexOf(event.key);
   if (cardIndex === -1 || !board.cards[cardIndex]) return;
@@ -169,11 +195,11 @@ function connect() {
   ws = new WebSocket(`${proto}//${location.host}${apiBase}/ws`);
   ws.addEventListener("open", () => {
     send({ type: "hello", room: instanceId, user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" } });
-    setStatus("Connected. Choose Solo or Multiplayer.", "good");
+    setStatus("Tersambung. Pilih Solo atau Multiplayer.", "good");
   });
   ws.addEventListener("close", () => {
     disconnectedSelection = [...board.selected];
-    setStatus("Disconnected. Reconnecting…", "bad");
+    setStatus("Terputus. Menghubungkan ulang…", "bad");
     setTimeout(connect, 1200);
   });
   ws.addEventListener("message", (ev) => {
@@ -186,12 +212,21 @@ function connect() {
 function handle(msg) {
   if (msg.type === "state") {
     const playing = msg.phase === "playing";
+    hostId = msg.hostId || null;
     setView(msg.phase || "lobby");
     renderConnected(msg.connected || []);
     renderPlayers(msg.players || []);
+    updateHostControls();
     const me = msg.you || (msg.players || []).find((p) => p.id === auth.user.id);
     setScore(me ? me.points : myScore);
     roundFinished = playing && !!msg.winner;
+
+    const winnerId = msg.winner ? msg.winner.id : null;
+    if (winnerSoundReady && winnerId && winnerId !== lastWinnerId) {
+      playSfx(winnerId === auth.user.id ? "win" : "lose");
+    }
+    lastWinnerId = winnerId;
+    winnerSoundReady = true;
 
     if (playing) {
       board.setState(msg);
@@ -216,19 +251,22 @@ function handle(msg) {
     if (disconnectedSelection.length) {
       const saved = disconnectedSelection;
       const kept = saved.filter((id) => board.selected.has(id)).length;
-      setStatus(kept ? "Reconnected; valid picks kept." : "Reconnected; selection cleared.", kept ? "good" : "bad");
+      setStatus(kept ? "Tersambung ulang; pilihan valid dipertahankan." : "Tersambung ulang; pilihan dibersihkan.", kept ? "good" : "bad");
       disconnectedSelection = [];
     }
     return;
   }
   if (msg.type === "players") {
+    hostId = msg.hostId || null;
     renderPlayers(msg.players);
     renderConnected(msg.connected || []);
+    updateHostControls();
     const me = (msg.players || []).find((p) => p.id === auth.user.id);
     if (me) setScore(me.points);
     return;
   }
   if (msg.type === "claim_ok") {
+    playSfx("correct");
     board.selected.clear(); // own claim processed; don't preserve submitted picks
     board.refresh();
     board.flash("good", msg.ids);
@@ -237,31 +275,32 @@ function handle(msg) {
     const secs = (msg.ms / 1000).toFixed(1);
     const best = msg.bestMs != null ? (msg.bestMs / 1000).toFixed(1) : secs;
     const streak = msg.streak >= 2 ? ` · streak ×${msg.streak}` : "";
-    if (msg.won) setStatus(`You win! First to ${targetEl.textContent}.`, "good");
-    else setStatus(`SET! ${secs}s${streak} · best ${best}s`, "good");
+    if (msg.won) setStatus(`Kamu menang! Yang pertama mencapai ${targetEl.textContent}.`, "good");
+    else setStatus(`SET! ${secs}s${streak} · terbaik ${best}s`, "good");
     return;
   }
   if (msg.type === "hint") {
     if (msg.version !== board.version) return; // board moved on; ids are stale
     board.flash("hint", msg.ids);
-    setStatus("Hint: 3 cards highlighted.", "info");
+    setStatus("Hint: 3 kartu ditandai.", "info");
     setTimeout(() => board.clearHints(), 1800);
     return;
   }
   if (msg.type === "hint_bad") {
     if (roundFinished || msg.reason === "Round finished. Start a new one.") return;
-    setStatus(msg.reason || "Hint unavailable.", "bad");
+    setStatus(msg.reason || "Hint tidak tersedia.", "bad");
     return;
   }
   if (msg.type === "claim_bad") {
     if (roundFinished || msg.reason === "Round finished. Start a new one.") return;
+    if (String(msg.reason || "").startsWith("Not a set")) playSfx("wrong");
     board.flash("bad", msg.ids);
-    setStatus(msg.reason || "Not a set. Check shape, color, fill, count: each must match all or differ.", "bad");
+    setStatus(msg.reason || "Bukan SET. Cek bentuk, warna, isi, jumlah: tiap fitur harus sama semua atau beda semua.", "bad");
     setTimeout(() => { board.clearSelection(); if (!roundFinished) board.setLocked(false); }, 500);
     return;
   }
   if (msg.type === "error") {
-    setStatus(msg.message || "Something went wrong.", "bad");
+    setStatus(msg.message || "Terjadi kesalahan.", "bad");
     if (!roundFinished) board.setLocked(false);
     return;
   }
@@ -301,18 +340,18 @@ async function setupDiscord() {
 async function start() {
   try {
     if (isDiscord) {
-      setStatus("Authorizing with Discord…");
+      setStatus("Otorisasi Discord…");
       await setupDiscord();
     } else {
       // ?room=name lets you test several "instances" locally; default keeps one shared dev room.
       instanceId = params.get("room") || null;
-      nameEl.textContent = "Local dev";
-      setStatus("Local mode (no Discord SDK). Open inside Discord for real auth.", "info");
+      nameEl.textContent = "Mode lokal";
+      setStatus("Mode lokal (tanpa Discord SDK). Buka dalam Discord untuk autentikasi nyata.", "info");
     }
   } catch (err) {
     console.error(err);
     nameEl.textContent = "Offline";
-    setStatus(`Auth failed: ${err.message}. Running local mode.`, "bad");
+    setStatus(`Otorisasi gagal: ${err.message}. Menjalankan mode lokal.`, "bad");
     // Fall through to local mode so UI is still testable.
   }
   connect();

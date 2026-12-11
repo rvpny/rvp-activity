@@ -4,6 +4,7 @@ Shared-board SET for Discord Activities (iframe). Server is authoritative.
 
 ## What it is
 - **Lobby** on entry; choose **Solo** or **Multiplayer**, then start
+- **Host** is the first currently connected player and transfers if host disconnects; only host can start or reshuffle
 - 12 cards on board; multiplayer players in the same Activity instance share a board, solo uses a private board
 - pick 3 cards → server validates SET rule → score + board refills
 - first player to the target (default 10, `SET_TARGET` env, per-mode target otherwise) wins; the board freezes and **Play again** restarts immediately
@@ -81,3 +82,4 @@ npm test
 - Room key = Discord Activity `instanceId`, so each launch gets its own board; local dev uses room `local`.
 - Scores persist in SQLite (`server/data/set.db`, `node:sqlite`); a room reloads them when first touched, so points survive a server restart.
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
+- Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.

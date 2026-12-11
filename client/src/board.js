@@ -1,4 +1,5 @@
 import { cardSvg, label } from "./card.js";
+import { playSfx } from "./sfx.js";
 
 export const CARD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
 
@@ -56,6 +57,7 @@ export class Board {
       if (this.selected.size >= 3) return;
       this.selected.add(id);
     }
+    playSfx("pick");
     this.refresh();
     if (this.selected.size === 3) {
       this.locked = true;

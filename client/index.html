@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SET</title>
+    <title>RVP</title>
   </head>
   <body>
     <div id="app">
       <header class="top">
         <div>
           <p class="eyebrow">Discord Activity</p>
-          <h1>SET</h1>
+          <h1>RVP</h1>
         </div>
         <div class="hud">
           <div class="pill"><span id="hud-name">joining…</span></div>
@@ -21,31 +21,31 @@
       </header>
 
       <main>
-        <div id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true">Connecting…</div>
+        <div id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true">Menghubungkan…</div>
 
         <section id="lobby" class="lobby panel" aria-labelledby="lobby-title">
           <div>
             <h2 id="lobby-title">Lobby</h2>
-            <p>Choose solo or multiplayer. Connected players are listed below.</p>
+            <p>Pilih Solo atau Multiplayer. Hanya host yang bisa mulai; host ditandai di daftar pemain.</p>
           </div>
 
           <div class="lobby-players">
-            <h2>Connected players</h2>
+            <h2>Pemain terhubung</h2>
             <ul id="lobby-players" class="players"></ul>
           </div>
 
           <label id="mode-wrap" class="mode-wrap">
             <span>Mode</span>
-            <select id="mode-select" class="mode-select" aria-label="Game mode">
-              <option value="easy">Easy</option>
-              <option value="medium" selected>Medium</option>
-              <option value="hard">Hard</option>
+            <select id="mode-select" class="mode-select" aria-label="Mode permainan">
+              <option value="easy">Mudah</option>
+              <option value="medium" selected>Sedang</option>
+              <option value="hard">Sulit</option>
             </select>
           </label>
 
           <div class="actions">
-            <button id="solo" class="btn ghost" type="button">Solo</button>
-            <button id="multiplayer" class="btn" type="button">Multiplayer</button>
+            <button id="solo" class="btn ghost" type="button" disabled>Solo</button>
+            <button id="multiplayer" class="btn" type="button" disabled>Multiplayer</button>
           </div>
         </section>
 
@@ -54,36 +54,36 @@
             <section class="board-wrap">
               <div id="board" class="board" aria-label="SET board" role="group"></div>
               <div class="actions">
-                <button id="clear" class="btn ghost" type="button">Clear</button>
-                <button id="hint" class="btn ghost" type="button" title="Reveal one SET (once per day)">Hint</button>
+                <button id="clear" class="btn ghost" type="button">Bersihkan</button>
+                <button id="hint" class="btn ghost" type="button" title="Tampilkan satu SET (sekali per hari)">Hint</button>
                 <label id="again-mode-wrap" class="mode-wrap" hidden>
                   <span>Mode</span>
-                  <select id="again-mode-select" class="mode-select" aria-label="Mode for the next round">
-                    <option value="easy">Easy</option>
-                    <option value="medium" selected>Medium</option>
-                    <option value="hard">Hard</option>
+                  <select id="again-mode-select" class="mode-select" aria-label="Mode untuk ronde berikutnya">
+                    <option value="easy">Mudah</option>
+                    <option value="medium" selected>Sedang</option>
+                    <option value="hard">Sulit</option>
                   </select>
                 </label>
-                <button id="again" class="btn" type="button" hidden>Play again</button>
-                <button id="reshuffle" class="btn" type="button" title="Deal a fresh board when stuck">Reshuffle</button>
+                <button id="again" class="btn" type="button" hidden>Main lagi</button>
+                <button id="reshuffle" class="btn" type="button" title="Acak ulang papan saat macet (host saja)" disabled>Reshuffle</button>
               </div>
             </section>
 
             <aside class="side">
               <div class="panel">
-                <h2>Players</h2>
+                <h2>Pemain</h2>
                 <ul id="players" class="players"></ul>
               </div>
               <div class="panel">
-                <h2>How to play</h2>
-                <p><strong>Pick 3 cards.</strong> A SET means each feature is <em>all the same</em> or <em>all different</em>.</p>
+                <h2>Cara main</h2>
+                <p><strong>Pilih 3 kartu.</strong> Sebuah SET berarti setiap fitur <em>sama semua</em> atau <em>beda semua</em>.</p>
                 <ul class="legend">
-                  <li><span>shape</span> diamond · oval · squiggle</li>
-                  <li><span>color</span> red · green · purple</li>
-                  <li><span>fill</span> solid · striped · open</li>
-                  <li><span>count</span> 1 · 2 · 3</li>
+                  <li><span>bentuk</span> diamond · oval · squiggle</li>
+                  <li><span>warna</span> merah · hijau · ungu</li>
+                  <li><span>isi</span> solid · garis · kosong</li>
+                  <li><span>jumlah</span> 1 · 2 · 3</li>
                 </ul>
-                <p class="help"><strong>Hint</strong> reveals one SET once per day. <strong>Deck</strong> counts cards left. <strong>Play again</strong> restarts immediately. Keyboard: 1–0, -, = pick cards; <kbd>Esc</kbd> clears; <kbd>H</kbd> hint; <kbd>R</kbd> reshuffle.</p>
+                <p class="help"><strong>Hint</strong> menunjukkan satu SET per hari. <strong>Deck</strong> menghitung kartu tersisa. <strong>Play again</strong> langsung mulai ronde baru. Keyboard: 1–0, -, = pilih kartu; <kbd>Esc</kbd> bersihkan; <kbd>H</kbd> hint; <kbd>R</kbd> reshuffle (host saja).</p>
               </div>
             </aside>
           </div>

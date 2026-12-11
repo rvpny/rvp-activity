@@ -228,6 +228,24 @@ function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
+function clientId(client) {
+  return String(client.user?.id || "").slice(0, 64);
+}
+
+function hostId(roomId) {
+  for (const client of wss.clients) {
+    if (client.readyState !== client.OPEN || client.roomId !== roomId) continue;
+    const id = clientId(client);
+    if (id) return id;
+  }
+  return null;
+}
+
+function isHost(ws) {
+  const id = clientId(ws);
+  return !!id && hostId(ws.roomId) === id;
+}
+
 function broadcast(roomId, msg, skip = null) {
   const text = JSON.stringify(msg);
   for (const client of wss.clients) {
@@ -239,7 +257,7 @@ function connectedPlayers(roomId) {
   const players = new Map();
   for (const client of wss.clients) {
     if (client.readyState !== client.OPEN || client.roomId !== roomId) continue;
-    const id = String(client.user?.id || "").slice(0, 64);
+    const id = clientId(client);
     if (!id) continue;
     players.set(id, { id, name: String(client.user?.name || "Player").slice(0, 32) });
   }
@@ -253,13 +271,14 @@ function broadcastPlayers(roomId) {
     type: "players",
     players: room.snapshot().players,
     connected: connectedPlayers(roomId),
+    hostId: hostId(roomId),
   });
 }
 
 // State goes to everyone, but each client gets its own row: the HUD score must not
 // depend on being inside the capped top-10 list.
 function broadcastState(room, extra = {}, skip = null) {
-  const base = { ...room.snapshot(), connected: connectedPlayers(room.id), ...extra };
+  const base = { ...room.snapshot(), connected: connectedPlayers(room.id), hostId: hostId(room.id), ...extra };
   for (const client of wss.clients) {
     if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id) continue;
     client.send(JSON.stringify({ ...base, you: room.playerRow(client.user.id) }));
@@ -267,7 +286,7 @@ function broadcastState(room, extra = {}, skip = null) {
 }
 
 function sendState(ws, room, extra = {}) {
-  safeSend(ws, { ...room.snapshot(), connected: connectedPlayers(room.id), ...extra, you: room.playerRow(ws.user.id) });
+  safeSend(ws, { ...room.snapshot(), connected: connectedPlayers(room.id), hostId: hostId(room.id), ...extra, you: room.playerRow(ws.user.id) });
 }
 
 wss.on("connection", (ws) => {
@@ -304,6 +323,10 @@ wss.on("connection", (ws) => {
     if (msg.type === "start") {
       if (room.phase !== "lobby") {
         safeSend(ws, { type: "error", message: "Match already started." });
+        return;
+      }
+      if (!isHost(ws)) {
+        safeSend(ws, { type: "error", message: "Only host can start." });
         return;
       }
 
@@ -380,6 +403,10 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "reshuffle") {
       if (room.phase !== "playing" || room.winner) return; // lobby and finished rounds accept no no-op reshuffle
+      if (!isHost(ws)) {
+        safeSend(ws, { type: "error", message: "Only host can reshuffle." });
+        return;
+      }
       room.reshuffle();
       broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
       return;
