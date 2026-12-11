@@ -232,6 +232,18 @@ function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
+const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250 };
+function allowRate(ws, type) {
+  const ms = RATE_MS[type];
+  if (!ms) return true;
+  const now = Date.now();
+  ws.rate ??= Object.create(null);
+  const next = ws.rate[type] || 0;
+  if (now < next) return false;
+  ws.rate[type] = now + ms;
+  return true;
+}
+
 function clientId(client) {
   return String(client.user?.id || "").slice(0, 64);
 }
@@ -333,6 +345,7 @@ wss.on("connection", (ws) => {
         safeSend(ws, { type: "error", message: "Only host can start." });
         return;
       }
+      if (!allowRate(ws, "start")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
 
       const mode = requestedMode(msg.mode, room.mode);
       const multiplayer = msg.multiplayer === true;
@@ -357,6 +370,7 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "claim") {
+      if (!allowRate(ws, "claim")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       const result = room.claim(ws.user, msg.version, msg.ids);
       if (!result.ok) {
         safeSend(ws, { type: "claim_bad", ids: Array.isArray(msg.ids) ? msg.ids : [], reason: result.reason, stale: !!result.stale });
@@ -388,6 +402,7 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "hint") {
+      if (!allowRate(ws, "hint")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       const result = room.hint();
       if (!result.ok) safeSend(ws, { type: "hint_bad", reason: result.reason });
       else if (!db.useHintToday(ws.user.id)) safeSend(ws, { type: "hint_bad", reason: "One hint per day." });
@@ -398,6 +413,7 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "again") {
       if (room.phase !== "playing" || !room.winner) return;
+      if (!allowRate(ws, "again")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       const mode = requestedMode(msg.mode, room.mode);
       db.resetRoom(room.id);
       const snap = room.resetGame(mode);
@@ -411,6 +427,7 @@ wss.on("connection", (ws) => {
         safeSend(ws, { type: "error", message: "Only host can reshuffle." });
         return;
       }
+      if (!allowRate(ws, "reshuffle")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       room.reshuffle();
       broadcastState(room, { notice: `${ws.user.name} reshuffled the board.` });
       return;
