@@ -123,6 +123,13 @@ export function openDb(file) {
     resetRoom(roomId) {
       db.prepare(`DELETE FROM scores WHERE room_id=?`).run(String(roomId));
     },
+    // Solo rooms are keyed per Activity launch, so abandoned rounds pile up forever.
+    pruneRooms(olderThanMs, now = Date.now()) {
+      const cutoff = now - olderThanMs;
+      const state = db.prepare(`DELETE FROM room_state WHERE updated_at < ?`).run(cutoff).changes;
+      const scores = db.prepare(`DELETE FROM scores WHERE updated_at < ?`).run(cutoff).changes;
+      return { state, scores };
+    },
     saveRoomState(roomId, state) {
       db.prepare(`
         INSERT INTO room_state(room_id,state_json,updated_at) VALUES(?,?,?)

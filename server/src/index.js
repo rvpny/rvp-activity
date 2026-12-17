@@ -36,6 +36,18 @@ function persistRoom(room) {
   else db.clearRoomState(room.id);
 }
 
+// Each Activity launch creates a new solo room; drop ones nobody touched for a week.
+const ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+function pruneStaleRooms() {
+  try {
+    db.pruneRooms(ROOM_TTL_MS);
+  } catch (err) {
+    console.error("room prune failed:", err.message);
+  }
+}
+pruneStaleRooms();
+setInterval(pruneStaleRooms, 24 * 60 * 60 * 1000).unref();
+
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 // Client ID is public (it is in every Discord URL); serving it avoids baking it into the bundle.

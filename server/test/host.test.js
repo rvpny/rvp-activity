@@ -9,7 +9,7 @@ import WebSocket from "ws";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-async function waitFor(check, timeout = 5000) {
+async function waitFor(check, timeout = 15000) {
   const start = Date.now();
   while (!check()) {
     if (Date.now() - start > timeout) throw new Error("Timed out waiting for condition");

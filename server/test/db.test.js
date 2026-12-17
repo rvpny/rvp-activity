@@ -54,6 +54,37 @@ test("personal bests per mode only improve and survive room reset", () => {
   }
 });
 
+test("stale rooms are pruned but fresh ones survive", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rvp-db-prune-"));
+  const file = path.join(dir, "test.db");
+  const db = openDb(file);
+  try {
+    const old = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    db.saveRoomState("old-room", { phase: "playing" });
+    db.addPoint("old-room", { id: "u1", name: "Ana" }, "easy");
+    db.saveRoomState("fresh-room", { phase: "playing" });
+    db.addPoint("fresh-room", { id: "u1", name: "Ana" }, "easy");
+
+    // Backdate only the stale room's rows.
+    const sqlite = new DatabaseSync(file);
+    sqlite.prepare("UPDATE room_state SET updated_at=? WHERE room_id='old-room'").run(old);
+    sqlite.prepare("UPDATE scores SET updated_at=? WHERE room_id='old-room'").run(old);
+    sqlite.close();
+
+    const removed = db.pruneRooms(7 * 24 * 60 * 60 * 1000);
+    assert.deepEqual({ ...removed }, { state: 1, scores: 1 });
+    assert.equal(db.loadRoomState("old-room"), null);
+    assert.deepEqual(JSON.parse(JSON.stringify(db.top("old-room", 10))), []);
+    assert.ok(db.loadRoomState("fresh-room"), "fresh room state must survive");
+    assert.equal(db.top("fresh-room", 10).length, 1);
+    // All-time scores are personal records, never pruned.
+    assert.equal(db.topAll("easy", 10).length, 1);
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("old single-total all_time_scores table migrates into medium", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rvp-db-old-"));
   const file = path.join(dir, "test.db");
