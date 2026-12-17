@@ -43,6 +43,8 @@ let winnerSoundReady = false;
 let hostId = null;
 let hintUsedToday = false;
 let isSoloRoom = false;
+let leaveArmed = false;
+let leaveTimer = null;
 const leaveBtn = document.getElementById("leave");
 
 function setScore(points) {
@@ -204,12 +206,21 @@ function setView(value) {
     reshuffleBtn.hidden = true;
     againModeWrap.hidden = true;
     leaveBtn.hidden = true;
+    disarmLeave();
     roundFinished = false;
   }
 }
 
 function isPlaying() {
   return phase === "playing";
+}
+
+function disarmLeave() {
+  leaveArmed = false;
+  clearTimeout(leaveTimer);
+  leaveTimer = null;
+  leaveBtn.textContent = "Kembali ke lobby";
+  leaveBtn.classList.remove("armed");
 }
 
 function startMatch(multiplayer) {
@@ -231,8 +242,17 @@ againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again"
 reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
 leaveBtn.addEventListener("click", () => {
   if (!isPlaying() || !isSoloRoom) return;
-  if (!window.confirm("Kembali ke lobby? Progres ronde solo ini akan berhenti.")) return;
-  send({ type: "leave" });
+  // window.confirm() is unavailable inside the Discord Activity iframe, so confirm inline.
+  if (!leaveArmed) {
+    leaveArmed = true;
+    leaveBtn.textContent = "Yakin? Klik lagi";
+    leaveBtn.classList.add("armed");
+    leaveTimer = setTimeout(disarmLeave, 4000);
+    setStatus("Klik sekali lagi untuk kembali ke lobby.", "info");
+    return;
+  }
+  disarmLeave();
+  if (!send({ type: "leave" })) setStatus("Terputus. Coba lagi setelah tersambung.", "bad");
 });
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
@@ -333,6 +353,7 @@ function handle(msg) {
       clearBtn.hidden = !!msg.winner;
       hintBtn.hidden = !!msg.winner;
       leaveBtn.hidden = !isSoloRoom;
+      if (leaveBtn.hidden) disarmLeave();
       board.setLocked(roundFinished);
     } else {
       board.clearSelection();
