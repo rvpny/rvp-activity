@@ -6,8 +6,9 @@ function isCard(value) {
 }
 
 export class Room {
-  constructor(id, mode = "medium") {
+  constructor(id, mode = "medium", solo = false) {
     this.id = id;
+    this.solo = solo === true;
     this.touchedAt = Date.now();
     this.mode = normalizeMode(mode);
     this.phase = "lobby";
@@ -88,7 +89,7 @@ export class Room {
       mode: this.mode,
       phase: this.phase,
       winner: this.winner,
-      solo: /-solo-[^-]+$/.test(this.id),
+      solo: this.solo,
       players: [...this.players.values()]
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
         .slice(0, 10)
@@ -105,6 +106,7 @@ export class Room {
       deck: this.deck,
       winner: this.winner,
       boardSince: this.boardSince,
+      solo: this.solo,
       players: [...this.players.entries()].map(([id, p]) => ({ id, ...p })),
     };
   }
@@ -125,6 +127,7 @@ export class Room {
     if (ids.size !== expected) return false;
     this.phase = phase;
     this.mode = mode;
+    if (typeof state.solo === "boolean") this.solo = state.solo;
     this.version = Number.isInteger(state.version) && state.version >= 0 ? state.version : 0;
     this.board = board;
     this.deck = deck;
@@ -233,11 +236,12 @@ export class Room {
 }
 
 export class RoomStore {
-  constructor({ max = 100, load = () => [], loadState = () => null } = {}) {
+  constructor({ max = 100, load = () => [], loadState = () => null, isSolo = () => false } = {}) {
     this.rooms = new Map();
     this.max = max;
     this.load = load;
     this.loadState = loadState;
+    this.isSolo = isSolo;
   }
   get(id) {
     const key = String(id || "local");
@@ -250,7 +254,7 @@ export class RoomStore {
         for (const [k, r] of this.rooms) if (r.touchedAt < oldest) { oldest = r.touchedAt; oldestKey = k; }
         if (oldestKey) this.rooms.delete(oldestKey);
       }
-      room = new Room(key);
+      room = new Room(key, "medium", this.isSolo(key));
       let restored = false;
       try {
         const state = this.loadState(key);

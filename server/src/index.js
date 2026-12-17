@@ -22,9 +22,13 @@ app.use((req, _res, next) => {
 });
 
 const db = openDb(DATA_DB);
+// Solo room ids are registered explicitly; guessing from the id would misread any
+// room key that happens to contain "-solo-" (e.g. a ?room= test name).
+const soloRoomIds = new Set();
 const rooms = new RoomStore({
   load: (roomId) => db.top(roomId, 50),
   loadState: (roomId) => db.loadRoomState(roomId),
+  isSolo: (roomId) => soloRoomIds.has(roomId),
 });
 
 function persistRoom(room) {
@@ -365,9 +369,15 @@ wss.on("connection", (ws) => {
         if (!startGame(room, mode)) return;
       } else {
         const targetRoomId = soloRoomKey(ws.sharedRoomId || oldRoomId, ws.user.id);
+        soloRoomIds.add(targetRoomId);
         ws.roomId = targetRoomId;
         target = rooms.get(targetRoomId);
         target.upsertPlayer(ws.user);
+        // A solo round left over from a dropped socket must not block the new one.
+        if (target.phase !== "lobby") {
+          target.toLobby();
+          db.resetRoom(target.id);
+        }
         if (!startGame(target, mode)) return;
         if (oldRoomId && oldRoomId !== targetRoomId) broadcastPlayers(oldRoomId);
       }
@@ -448,9 +458,8 @@ wss.on("connection", (ws) => {
     if (msg.type === "leave") {
       if (!allowRate(ws, "leave")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       if (room.phase !== "playing") return;
-      const sharedRoomId = ws.sharedRoomId || cleanRoomKey(room.id.replace(/-solo-[^-]+$/, ""));
-      const isSoloRoom = room.id === soloRoomKey(sharedRoomId, ws.user.id);
-      if (!isSoloRoom) return safeSend(ws, { type: "error", message: "Leave to lobby is only for solo." });
+      if (!room.solo) return safeSend(ws, { type: "error", message: "Leave to lobby is only for solo." });
+      const sharedRoomId = ws.sharedRoomId || cleanRoomKey(String(room.id).split("-solo-")[0]);
       const oldRoomId = ws.roomId;
       room.toLobby();
       db.resetRoom(room.id);
