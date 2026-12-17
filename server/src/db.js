@@ -26,10 +26,12 @@ export function openDb(file) {
       last_date TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS all_time_scores (
-      user_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'medium',
       name TEXT NOT NULL,
       points INTEGER NOT NULL DEFAULT 0,
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, mode)
     );
     CREATE TABLE IF NOT EXISTS room_state (
       room_id TEXT PRIMARY KEY,
@@ -37,11 +39,30 @@ export function openDb(file) {
       updated_at INTEGER NOT NULL
     );
   `);
+  // Older builds kept one all-time total per user; split it per mode instead.
+  const allTimeCols = db.prepare("PRAGMA table_info(all_time_scores)").all();
+  if (allTimeCols.length && !allTimeCols.some((col) => col.name === "mode")) {
+    db.exec(`
+      ALTER TABLE all_time_scores RENAME TO all_time_scores_old;
+      CREATE TABLE all_time_scores (
+        user_id TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'medium',
+        name TEXT NOT NULL,
+        points INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, mode)
+      );
+      INSERT INTO all_time_scores(user_id, mode, name, points, updated_at)
+        SELECT user_id, 'medium', name, points, updated_at FROM all_time_scores_old;
+      DROP TABLE all_time_scores_old;
+    `);
+  }
   return {
-    addPoint(roomId, user) {
+    addPoint(roomId, user, mode = "medium") {
       const now = Date.now();
       const id = String(user.id);
       const name = String(user.name).slice(0, 32);
+      const gameMode = String(mode).slice(0, 16);
       db.prepare(`
         INSERT INTO scores(room_id,user_id,name,points,updated_at)
         VALUES(?,?,?,?,?)
@@ -51,23 +72,23 @@ export function openDb(file) {
           updated_at=excluded.updated_at
       `).run(String(roomId), id, name, 1, now);
       db.prepare(`
-        INSERT INTO all_time_scores(user_id,name,points,updated_at)
-        VALUES(?,?,?,?)
-        ON CONFLICT(user_id) DO UPDATE SET
+        INSERT INTO all_time_scores(user_id,mode,name,points,updated_at)
+        VALUES(?,?,?,?,?)
+        ON CONFLICT(user_id,mode) DO UPDATE SET
           name=excluded.name,
           points=points+1,
           updated_at=excluded.updated_at
-      `).run(id, name, 1, now);
+      `).run(id, gameMode, name, 1, now);
     },
     top(roomId, limit = 10) {
       return db.prepare(
         `SELECT user_id as id, name, points FROM scores WHERE room_id=? ORDER BY points DESC, updated_at DESC LIMIT ?`
       ).all(String(roomId), limit);
     },
-    topAll(limit = 20) {
+    topAll(mode = "medium", limit = 20) {
       return db.prepare(
-        `SELECT user_id as id, name, points FROM all_time_scores ORDER BY points DESC, updated_at DESC LIMIT ?`
-      ).all(limit);
+        `SELECT user_id as id, name, points FROM all_time_scores WHERE mode=? ORDER BY points DESC, updated_at DESC LIMIT ?`
+      ).all(String(mode), limit);
     },
     resetRoom(roomId) {
       db.prepare(`DELETE FROM scores WHERE room_id=?`).run(String(roomId));

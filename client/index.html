@@ -80,7 +80,12 @@
                   <ul id="players" class="players"></ul>
                 </div>
                 <div id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
-                  <p class="help panel-note">Skor total sepanjang waktu.</p>
+                  <div class="tabs" role="tablist" aria-label="Mode papan skor">
+                    <button class="tab lb-mode" data-mode="easy" type="button" role="tab" aria-selected="false">Mudah</button>
+                    <button class="tab lb-mode active" data-mode="medium" type="button" role="tab" aria-selected="true">Sedang</button>
+                    <button class="tab lb-mode" data-mode="hard" type="button" role="tab" aria-selected="false">Sulit</button>
+                  </div>
+                  <p class="help panel-note">Skor total sepanjang waktu per mode.</p>
                   <ul id="leaderboard" class="players"></ul>
                 </div>
               </div>

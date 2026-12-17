@@ -27,6 +27,8 @@ const tabLeaderboardBtn = document.getElementById("tab-leaderboard");
 const panelPlayers = document.getElementById("panel-players");
 const panelLeaderboard = document.getElementById("panel-leaderboard");
 const leaderboardEl = document.getElementById("leaderboard");
+const lbModeBtns = [...document.querySelectorAll(".lb-mode")];
+let leaderboardMode = "medium";
 
 const params = new URLSearchParams(location.search);
 const isDiscord = params.has("frame_id");
@@ -114,13 +116,23 @@ function renderLeaderboard(scores) {
 async function loadLeaderboard() {
   leaderboardEl.innerHTML = `<li class="empty">Memuat...</li>`;
   try {
-    const res = await fetch(`${apiBase}/api/leaderboard/all`);
+    const res = await fetch(`${apiBase}/api/leaderboard/all?mode=${encodeURIComponent(leaderboardMode)}`);
     if (!res.ok) throw new Error(`status ${res.status}`);
     const data = await res.json();
     renderLeaderboard(data.scores || []);
   } catch {
     leaderboardEl.innerHTML = `<li class="empty">Gagal memuat papan skor.</li>`;
   }
+}
+
+function selectLeaderboardMode(mode) {
+  leaderboardMode = mode;
+  for (const btn of lbModeBtns) {
+    const on = btn.dataset.mode === mode;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", String(on));
+  }
+  loadLeaderboard();
 }
 
 function showTab(name) {
@@ -259,6 +271,7 @@ multiplayerBtn.addEventListener("click", () => startMatch(true));
 muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
 tabPlayersBtn.addEventListener("click", () => showTab("players"));
 tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));
+for (const btn of lbModeBtns) btn.addEventListener("click", () => selectLeaderboardMode(btn.dataset.mode));
 
 document.addEventListener("click", (event) => {
   const target = event.target;

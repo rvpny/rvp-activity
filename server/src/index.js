@@ -61,8 +61,9 @@ app.get("/api/leaderboard", (req, res) => {
   res.json({ room, scores: db.top(room, 20) });
 });
 
-app.get("/api/leaderboard/all", (_req, res) => {
-  res.json({ scores: db.topAll(20) });
+app.get("/api/leaderboard/all", (req, res) => {
+  const mode = requestedMode(req.query.mode, "medium");
+  res.json({ mode, scores: db.topAll(mode, 20) });
 });
 
 app.get("/terms-of-service", (_req, res) => {
@@ -398,7 +399,7 @@ wss.on("connection", (ws) => {
         broadcastPlayers(room.id);
         return;
       }
-      db.addPoint(room.id, result.player);
+      db.addPoint(room.id, result.player, room.mode);
       persistRoom(room);
       safeSend(ws, {
         type: "claim_ok",
