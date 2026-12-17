@@ -27,6 +27,8 @@ const tabLeaderboardBtn = document.getElementById("tab-leaderboard");
 const panelPlayers = document.getElementById("panel-players");
 const panelLeaderboard = document.getElementById("panel-leaderboard");
 const leaderboardEl = document.getElementById("leaderboard");
+const historyEl = document.getElementById("history");
+const historyWrap = document.getElementById("history-wrap");
 const lbModeBtns = [...document.querySelectorAll(".lb-mode")];
 let leaderboardMode = "medium";
 
@@ -105,11 +107,48 @@ function renderLeaderboard(scores) {
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "");
+    const right = document.createElement("span");
+    right.className = "right";
+    if (p.maxStreak >= 2) {
+      const streak = document.createElement("span");
+      streak.className = "streak";
+      streak.textContent = `x${p.maxStreak}`;
+      streak.title = `Streak terpanjang: ${p.maxStreak} SET beruntun`;
+      right.append(streak);
+    }
+    if (p.bestMs != null) {
+      const best = document.createElement("span");
+      best.className = "best";
+      best.textContent = `${(p.bestMs / 1000).toFixed(1)}s`;
+      best.title = "SET tercepat";
+      right.append(best);
+    }
     const pts = document.createElement("span");
     pts.className = "pts";
     pts.textContent = String(p.points);
-    li.append(name, pts);
+    right.append(pts);
+    li.append(name, right);
     leaderboardEl.appendChild(li);
+  }
+}
+
+function renderHistory(history) {
+  historyEl.innerHTML = "";
+  if (!history || history.length === 0) {
+    historyWrap.hidden = true;
+    return;
+  }
+  historyWrap.hidden = false;
+  for (const h of history) {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = `${h.name}${h.id === auth.user.id ? " (you)" : ""}`;
+    const right = document.createElement("span");
+    right.className = "right";
+    right.textContent = `${h.mode} · ${h.target}`;
+    li.append(name, right);
+    historyEl.appendChild(li);
   }
 }
 
@@ -176,6 +215,7 @@ function updateHostControls() {
   soloBtn.disabled = !host;
   multiplayerBtn.disabled = !host;
   reshuffleBtn.disabled = !host;
+  againBtn.disabled = !host;
   leaveBtn.hidden = !(phase === "playing" && isSoloRoom);
 }
 
@@ -250,7 +290,7 @@ const board = new Board(document.getElementById("board"), (version, ids) => {
 
 clearBtn.addEventListener("click", () => board.clearSelection());
 hintBtn.addEventListener("click", () => { if (isPlaying() && !hintUsedToday) send({ type: "hint" }); });
-againBtn.addEventListener("click", () => { if (isPlaying()) send({ type: "again", mode: againModeSelect.value }); });
+againBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "again", mode: againModeSelect.value }); });
 reshuffleBtn.addEventListener("click", () => { if (isPlaying() && isHost()) send({ type: "reshuffle" }); });
 leaveBtn.addEventListener("click", () => {
   if (!isPlaying() || !isSoloRoom) return;
@@ -341,6 +381,7 @@ function handle(msg) {
     setView(msg.phase || "lobby");
     renderConnected(msg.connected || []);
     renderPlayers(msg.players || []);
+    renderHistory(msg.history || []);
     updateHostControls();
     const me = msg.you || (msg.players || []).find((p) => p.id === auth.user.id);
     setScore(me ? me.points : myScore);

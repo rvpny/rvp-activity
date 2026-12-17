@@ -400,6 +400,7 @@ wss.on("connection", (ws) => {
         return;
       }
       db.addPoint(room.id, result.player, room.mode);
+      db.recordBest(result.player.id, room.mode, result.player.name, result.ms, result.streak);
       persistRoom(room);
       safeSend(ws, {
         type: "claim_ok",
@@ -434,6 +435,10 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "again") {
       if (room.phase !== "playing" || !room.winner) return;
+      if (!isHost(ws)) {
+        safeSend(ws, { type: "error", message: "Only host can restart." });
+        return;
+      }
       if (!allowRate(ws, "again")) return safeSend(ws, { type: "error", message: "Too fast. Try again." });
       const mode = requestedMode(msg.mode, room.mode);
       db.resetRoom(room.id);

@@ -38,6 +38,15 @@ export function openDb(file) {
       state_json TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS player_records (
+      user_id TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      name TEXT NOT NULL,
+      best_ms INTEGER NOT NULL,
+      max_streak INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, mode)
+    );
   `);
   // Older builds kept one all-time total per user; split it per mode instead.
   const allTimeCols = db.prepare("PRAGMA table_info(all_time_scores)").all();
@@ -86,9 +95,30 @@ export function openDb(file) {
       ).all(String(roomId), limit);
     },
     topAll(mode = "medium", limit = 20) {
-      return db.prepare(
-        `SELECT user_id as id, name, points FROM all_time_scores WHERE mode=? ORDER BY points DESC, updated_at DESC LIMIT ?`
-      ).all(String(mode), limit);
+      return db.prepare(`
+        SELECT s.user_id as id, s.name, s.points, r.best_ms as bestMs, r.max_streak as maxStreak
+        FROM all_time_scores s
+        LEFT JOIN player_records r ON r.user_id = s.user_id AND r.mode = s.mode
+        WHERE s.mode=?
+        ORDER BY s.points DESC, s.updated_at DESC
+        LIMIT ?
+      `).all(String(mode), limit);
+    },
+    // Personal bests are all-time and per mode: they survive room resets.
+    recordBest(userId, mode, name, ms, streak) {
+      const id = String(userId);
+      const gameMode = String(mode).slice(0, 16);
+      const safeMs = Number.isFinite(ms) ? Math.max(0, Math.round(ms)) : 0;
+      const safeStreak = Number.isFinite(streak) ? Math.max(0, Math.round(streak)) : 0;
+      db.prepare(`
+        INSERT INTO player_records(user_id,mode,name,best_ms,max_streak,updated_at)
+        VALUES(?,?,?,?,?,?)
+        ON CONFLICT(user_id,mode) DO UPDATE SET
+          name=excluded.name,
+          best_ms=MIN(player_records.best_ms, excluded.best_ms),
+          max_streak=MAX(player_records.max_streak, excluded.max_streak),
+          updated_at=excluded.updated_at
+      `).run(id, gameMode, String(name).slice(0, 32), safeMs, safeStreak, Date.now());
     },
     resetRoom(roomId) {
       db.prepare(`DELETE FROM scores WHERE room_id=?`).run(String(roomId));

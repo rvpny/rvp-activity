@@ -23,6 +23,7 @@ export class Room {
     this.boardSince = Date.now();
     this.players = new Map(); // id -> {id,name,points,streak,bestMs}
     this.winner = null;
+    this.history = []; // last few round winners; in-memory only
   }
 
   toLobby() {
@@ -30,6 +31,7 @@ export class Room {
     this.board = [];
     this.deck = [];
     this.winner = null;
+    this.history = [];
     this.version += 1;
   }
 
@@ -90,6 +92,7 @@ export class Room {
       phase: this.phase,
       winner: this.winner,
       solo: this.solo,
+      history: this.history,
       players: [...this.players.values()]
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
         .slice(0, 10)
@@ -190,6 +193,8 @@ export class Room {
     if (player.points >= this.target) {
       // Round over: keep the board as it is so everyone can see the last claim.
       this.winner = { id: player.id, name: player.name, points: player.points };
+      this.history.unshift({ id: player.id, name: player.name, mode: this.mode, target: this.target, at: Date.now() });
+      this.history.length = Math.min(this.history.length, 5);
       this.version += 1;
       this.boardSince = now;
       return { ok: true, player, ids: uniq, version: this.version, ms, streak: player.streak, bestMs: player.bestMs, won: true };

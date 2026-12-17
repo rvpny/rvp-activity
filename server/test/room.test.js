@@ -206,6 +206,28 @@ test("late joiner does not reset active match or existing scores", () => {
   assert.equal(room.winner, before.winner);
 });
 
+test("round winners are kept in history (max 5) and cleared on lobby", () => {
+  process.env.SET_TARGET = "1";
+  try {
+    const room = new Room("hist1");
+    assert.deepEqual(room.snapshot().history, []);
+    for (let i = 0; i < 6; i++) {
+      if (room.phase !== "playing") start(room, "hard");
+      room.claim(user, room.version, hasSet(room.board).map((c) => c.id));
+      room.resetGame("hard");
+    }
+    const history = room.snapshot().history;
+    assert.equal(history.length, 5, "history is capped at 5 rounds");
+    assert.equal(history[0].name, "Tester");
+    assert.equal(history[0].mode, "hard");
+    assert.equal(history[0].target, 1);
+    room.toLobby();
+    assert.deepEqual(room.snapshot().history, []);
+  } finally {
+    delete process.env.SET_TARGET;
+  }
+});
+
 test("resetGame clears points and the winner but keeps players", () => {
   process.env.SET_TARGET = "1";
   try {
