@@ -11,7 +11,7 @@ import { openDb } from "./db.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
 const CLIENT_DIST = path.resolve(__dirname, "../../client/dist");
-const DATA_DB = path.resolve(__dirname, "../data/set.db");
+const DATA_DB = process.env.SET_DB || path.resolve(__dirname, "../data/set.db");
 
 const app = express();
 app.use(express.json());

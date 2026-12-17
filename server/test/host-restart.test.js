@@ -32,7 +32,7 @@ test("only host can start the next round after a win", async () => {
   const port = await freePort();
   const child = spawn(process.execPath, ["server/src/index.js"], {
     cwd: repoRoot,
-    env: { ...process.env, PORT: String(port), SET_TARGET: "1", DISCORD_CLIENT_ID: "", DISCORD_CLIENT_SECRET: "" },
+    env: { ...process.env, PORT: String(port), SET_TARGET: "1", SET_DB: ":memory:", DISCORD_CLIENT_ID: "", DISCORD_CLIENT_SECRET: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverOutput = "";

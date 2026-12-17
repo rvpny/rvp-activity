@@ -38,7 +38,7 @@ test("only host can start/reshuffle; host transfers on disconnect", async () => 
   const port = await freePort();
   const child = spawn(process.execPath, ["server/src/index.js"], {
     cwd: repoRoot,
-    env: { ...process.env, PORT: String(port), DISCORD_CLIENT_ID: "", DISCORD_CLIENT_SECRET: "" },
+    env: { ...process.env, PORT: String(port), SET_DB: ":memory:", DISCORD_CLIENT_ID: "", DISCORD_CLIENT_SECRET: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverOutput = "";
