@@ -23,11 +23,12 @@ Multi-game Discord Activity hub: choose between shared-board **SET** and turn-ba
 
 ## Yahtzee
 - **Lobby**: everyone connected in the room plays; host starts (**2, 3, or more players**, also works solo for practice)
+- **Bot opponent**: host can add one bot at **Mudah / Sedang / Sulit** difficulty in the lobby (change difficulty or remove before starting); the bot takes its own turns automatically, stays across **Main lagi**, and is simulated server-side
 - **Turn-based**: players take turns in order; each turn has up to **3 rolls** of 5 dice, click dice to **hold** them between rolls
 - **13 categories**: Ones–Sixes, Three/Four of a Kind, Full House, Small/Large Straight, Yahtzee, Chance; upper bonus **+35** when upper subtotal ≥ 63
 - **Server-authoritative**: out-of-turn rolls/scores, category reuse, invalid holds, and fourth rolls are rejected
 - **Disconnects**: if the player whose turn it is drops, the turn passes to the next connected player; late joiners get a fresh card
-- **Result**: overlay shows winner (or tie), duration, final standings; host can start **Main lagi** with connected players
+- **Result**: overlay shows winner (or tie), duration, final standings; host can start **Main lagi** with connected players and the bot
 - Yahtzee state lives in server memory only (not persisted to SQLite); rooms are pruned LRU
 
 ## Run (local dev, PC + cloudflared)
@@ -97,6 +98,6 @@ node --test client/test/*.test.js
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.
 - Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET and Yahtzee on the same key are isolated.
-- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee is in-memory only and resets on server restart.
+- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee is in-memory only and resets on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` per action (default 500ms, clamped 0-5000, mainly for tests).
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
 - Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.

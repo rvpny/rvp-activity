@@ -217,8 +217,21 @@
                 <ul id="yz-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
-                <h2>Cara main</h2>
-                <p class="help">Giliran bergantian. Lempar dadu sampai 3x, klik dadu untuk menahan, lalu pilih kategori skor. Upper section ≥ 63 dapat bonus +35.</p>
+                <h2>Lawan Bot</h2>
+                <p class="help">Giliran bergantian, 3 lemparan per giliran. Pilih kesulitan bot lalu tambahkan; bot main otomatis di gilirannya.</p>
+                <div class="yz-bot-row">
+                  <label class="mode-wrap" for="yz-bot-difficulty">
+                    <span>Kesulitan</span>
+                    <select id="yz-bot-difficulty" class="mode-select" aria-label="Kesulitan bot">
+                      <option value="easy">Mudah</option>
+                      <option value="medium" selected>Sedang</option>
+                      <option value="hard">Sulit</option>
+                    </select>
+                  </label>
+                  <button id="yz-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                </div>
+                <button id="yz-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
+                <p id="yz-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
                 <button id="yz-start" class="btn" type="button" disabled>Mulai Yahtzee</button>
                 <p id="yz-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
               </div>

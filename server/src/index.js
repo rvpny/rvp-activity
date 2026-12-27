@@ -6,13 +6,22 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { exchangeCode } from "./auth.js";
 import { RoomStore } from "./game/room.js";
-import { YahtzeeStore, CATEGORY_LABELS } from "./game/yahtzee.js";
+import {
+  YahtzeeStore,
+  CATEGORY_LABELS,
+  BOT_ID,
+  BOT_DIFFICULTIES,
+  DEFAULT_BOT_DIFFICULTY,
+} from "./game/yahtzee.js";
+import { chooseBotAction } from "./game/yahtzee-bot.js";
 import { openDb } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
 const CLIENT_DIST = path.resolve(__dirname, "../../client/dist");
 const DATA_DB = process.env.SET_DB || path.resolve(__dirname, "../data/set.db");
+const rawBotDelay = Number(process.env.YZ_BOT_DELAY_MS);
+const YZ_BOT_DELAY_MS = Number.isFinite(rawBotDelay) ? Math.min(5000, Math.max(0, rawBotDelay)) : 500;
 
 const app = express();
 app.use(express.json());
@@ -32,6 +41,7 @@ const rooms = new RoomStore({
   isSolo: (roomId) => soloRoomIds.has(roomId),
 });
 const yahtzeeRooms = new YahtzeeStore({ max: 100 });
+const yzBotTimers = new Map();
 
 function persistRoom(room) {
   if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
@@ -264,6 +274,7 @@ function safeSend(ws, msg) {
 const RATE_MS = {
   claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750, react: 300,
   yz_start: 750, yz_again: 750, yz_roll: 120, yz_hold: 80, yz_score: 250,
+  yz_add_bot: 300, yz_remove_bot: 300,
 };
 const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
@@ -324,10 +335,28 @@ function yahtzeeUsers(roomId) {
   return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
 }
 
+function yahtzeeRoundUsers(room) {
+  return [...yahtzeeUsers(room.id), ...room.botPlayers()];
+}
+
+function yahtzeePresent(room) {
+  return [...connectedPlayers(room.id, "yahtzee"), ...room.botPlayers()];
+}
+
+function yahtzeeScoreNotice(room, res) {
+  let notice = `${res.player.name} — ${CATEGORY_LABELS[res.category] || res.category}: ${res.scored} poin.`;
+  if (res.finished && room.winner) {
+    notice = room.winner.tied
+      ? `Seri! ${room.winners.map((p) => p.name).join(", ")} — ${room.winner.total} poin.`
+      : `${room.winner.name} menang Yahtzee dengan ${room.winner.total} poin!`;
+  }
+  return notice;
+}
+
 function sendYahtzeeState(ws, room, extra = {}) {
   safeSend(ws, {
     ...room.snapshot(),
-    connected: connectedPlayers(room.id, "yahtzee"),
+    connected: yahtzeePresent(room),
     hostId: hostId(room.id, "yahtzee"),
     ...extra,
   });
@@ -336,7 +365,7 @@ function sendYahtzeeState(ws, room, extra = {}) {
 function yahtzeeBroadcast(room, extra = {}, skip = null) {
   const base = {
     ...room.snapshot(),
-    connected: connectedPlayers(room.id, "yahtzee"),
+    connected: yahtzeePresent(room),
     hostId: hostId(room.id, "yahtzee"),
     ...extra,
   };
@@ -345,6 +374,68 @@ function yahtzeeBroadcast(room, extra = {}, skip = null) {
     if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "yahtzee") continue;
     client.send(text);
   }
+}
+
+function clearYzBotTimer(roomId) {
+  const timer = yzBotTimers.get(roomId);
+  if (timer) {
+    clearTimeout(timer);
+    yzBotTimers.delete(roomId);
+  }
+}
+
+function scheduleYzBotStep(roomId, delay = YZ_BOT_DELAY_MS) {
+  clearYzBotTimer(roomId);
+  const timer = setTimeout(() => {
+    yzBotTimers.delete(roomId);
+    runYzBotStep(roomId);
+  }, delay);
+  yzBotTimers.set(roomId, timer);
+}
+
+function syncYzBotTimer(room) {
+  if (!room) return;
+  const current = room.currentPlayer();
+  const hasHumans = connectedPlayers(room.id, "yahtzee").length > 0;
+  if (room.phase !== "playing" || !current?.isBot || !hasHumans) {
+    clearYzBotTimer(room.id);
+    return;
+  }
+  if (yzBotTimers.has(room.id)) return;
+  scheduleYzBotStep(room.id);
+}
+
+function runYzBotStep(roomId) {
+  const room = yahtzeeRooms.peek(roomId);
+  if (!room || room.phase !== "playing") return;
+  const bot = room.currentPlayer();
+  if (!bot || !bot.isBot) return;
+  if (connectedPlayers(room.id, "yahtzee").length === 0) return;
+
+  const action = chooseBotAction(bot.difficulty, room.dice, room.rollsLeft, bot);
+  if (action.type === "score") {
+    const res = room.score(bot.id, action.category);
+    if (!res.ok) {
+      yahtzeeBroadcast(room);
+      return;
+    }
+    yahtzeeBroadcast(room, { notice: yahtzeeScoreNotice(room, res) });
+  } else {
+    if (action.holds.length) {
+      const holdRes = room.setHolds(bot.id, action.holds);
+      if (!holdRes.ok) {
+        yahtzeeBroadcast(room);
+        return;
+      }
+    }
+    const rollRes = room.roll(bot.id);
+    if (!rollRes.ok) {
+      yahtzeeBroadcast(room);
+      return;
+    }
+    yahtzeeBroadcast(room);
+  }
+  syncYzBotTimer(room);
 }
 
 function broadcastPlayers(roomId) {
@@ -380,14 +471,39 @@ function handleYahtzeeMessage(ws, msg) {
   const room = yahtzeeRooms.peek(ws.roomId);
   if (!room) return;
 
+  if (msg.type === "yz_add_bot") {
+    if (room.phase !== "lobby") return yzError(ws, "Bot hanya bisa diatur di lobby.");
+    if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa mengatur bot.");
+    if (!allowRate(ws, "yz_add_bot")) return yzError(ws, "Terlalu cepat. Coba lagi.");
+    const difficulty = String(msg.difficulty || DEFAULT_BOT_DIFFICULTY);
+    if (!BOT_DIFFICULTIES.includes(difficulty)) return yzError(ws, "Kesulitan bot tidak dikenal.");
+    const res = room.setBot(difficulty);
+    if (!res.ok) return yzError(ws, res.reason);
+    yahtzeeBroadcast(room, { notice: `${res.bot.name} siap sebagai lawan bot.` });
+    syncYzBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "yz_remove_bot") {
+    if (room.phase !== "lobby") return yzError(ws, "Bot hanya bisa dihapus di lobby.");
+    if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa menghapus bot.");
+    if (!allowRate(ws, "yz_remove_bot")) return yzError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.removeBot();
+    if (!res.ok) return yzError(ws, res.reason);
+    yahtzeeBroadcast(room, { notice: "Bot dihapus dari room." });
+    syncYzBotTimer(room);
+    return;
+  }
+
   if (msg.type === "yz_start") {
     if (room.phase !== "lobby") return yzError(ws, "Game sudah berjalan.");
     if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa memulai.");
     if (!allowRate(ws, "yz_start")) return yzError(ws, "Terlalu cepat. Coba lagi.");
-    const res = room.startGame(yahtzeeUsers(room.id));
+    const res = room.startGame(yahtzeeRoundUsers(room));
     if (!res.ok) return yzError(ws, res.reason);
     const first = room.currentPlayer();
     yahtzeeBroadcast(room, { notice: `Yahtzee dimulai! Giliran ${first?.name || "pemain"}.` });
+    syncYzBotTimer(room);
     return;
   }
 
@@ -411,13 +527,8 @@ function handleYahtzeeMessage(ws, msg) {
     if (!allowRate(ws, "yz_score")) return yzError(ws, "Terlalu cepat.");
     const res = room.score(ws.user.id, msg.category);
     if (!res.ok) return yzError(ws, res.reason);
-    let notice = `${res.player.name} — ${CATEGORY_LABELS[res.category] || res.category}: ${res.scored} poin.`;
-    if (res.finished && room.winner) {
-      notice = room.winner.tied
-        ? `Seri! ${room.winners.map((p) => p.name).join(", ")} — ${room.winner.total} poin.`
-        : `${room.winner.name} menang Yahtzee dengan ${room.winner.total} poin!`;
-    }
-    yahtzeeBroadcast(room, { notice });
+    yahtzeeBroadcast(room, { notice: yahtzeeScoreNotice(room, res) });
+    syncYzBotTimer(room);
     return;
   }
 
@@ -425,10 +536,11 @@ function handleYahtzeeMessage(ws, msg) {
     if (room.phase !== "finished") return yzError(ws, "Game belum selesai.");
     if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa memulai ronde baru.");
     if (!allowRate(ws, "yz_again")) return yzError(ws, "Terlalu cepat. Coba lagi.");
-    const res = room.again(yahtzeeUsers(room.id));
+    const res = room.again(yahtzeeRoundUsers(room));
     if (!res.ok) return yzError(ws, res.reason);
     const first = room.currentPlayer();
     yahtzeeBroadcast(room, { notice: `Ronde baru dimulai! Giliran ${first?.name || "pemain"}.` });
+    syncYzBotTimer(room);
     return;
   }
 }
@@ -451,13 +563,17 @@ wss.on("connection", (ws) => {
       ws.game = game;
       ws.roomId = roomKey;
       ws.sharedRoomId = sharedRoomId;
-      const id = String(msg.user?.id || ws.user.id).slice(0, 64);
+      let id = String(msg.user?.id || ws.user.id).slice(0, 64);
+      if (!id || id === BOT_ID) id = "user-" + Math.random().toString(36).slice(2, 8);
       const name = String(msg.user?.name || "Player").slice(0, 32);
       ws.user = { id, name };
       if (oldRoomId && (oldRoomId !== roomKey || oldGame !== game)) {
         if (oldGame === "yahtzee") {
           const old = yahtzeeRooms.peek(oldRoomId);
-          if (old) yahtzeeBroadcast(old);
+          if (old) {
+            yahtzeeBroadcast(old);
+            syncYzBotTimer(old);
+          }
         } else broadcastPlayers(oldRoomId);
       }
 
@@ -471,6 +587,7 @@ wss.on("connection", (ws) => {
             : "Game selesai. Host bisa memulai ronde baru.";
         sendYahtzeeState(ws, yzRoom, { notice });
         yahtzeeBroadcast(yzRoom, { notice: `${name} bergabung.` }, ws);
+        syncYzBotTimer(yzRoom);
         return;
       }
 
@@ -635,14 +752,15 @@ wss.on("connection", (ws) => {
     if (clientGame(ws) === "yahtzee") {
       const room = yahtzeeRooms.peek(ws.roomId);
       if (!room) return;
+      const extra = {};
       if (room.phase === "playing") {
         const connected = new Set(connectedPlayers(room.id, "yahtzee", ws).map((p) => p.id));
         if (room.skipDisconnected(connected)) {
-          yahtzeeBroadcast(room, { notice: `${ws.user?.name || "Pemain"} terputus. Giliran dilewati.` });
-          return;
+          extra.notice = `${ws.user?.name || "Pemain"} terputus. Giliran dilewati.`;
         }
       }
-      yahtzeeBroadcast(room);
+      yahtzeeBroadcast(room, extra);
+      syncYzBotTimer(room);
       return;
     }
     broadcastPlayers(ws.roomId);

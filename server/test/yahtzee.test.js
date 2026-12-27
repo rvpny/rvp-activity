@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  BOT_DIFFICULTIES,
+  BOT_ID,
   CATEGORIES,
   YahtzeeRoom,
   YahtzeeStore,
+  botName,
   rollDie,
   scoreCategory,
 } from "../src/game/yahtzee.js";
@@ -212,4 +215,92 @@ test("yahtzee store evicts least recently used room", () => {
   assert.equal(store.peek("a"), null);
   assert.ok(store.peek("b"));
   assert.ok(store.peek("c"));
+});
+
+test("yahtzee room supports one bot opponent, lobby controls, and disconnect turns", () => {
+  const room = new YahtzeeRoom("yz-bot");
+  room.addPlayer(p1);
+  assert.equal(room.setBot("hard").ok, true);
+  assert.deepEqual(room.order, ["u1", BOT_ID]);
+  let bot = room.snapshot().players.find((p) => p.id === BOT_ID);
+  assert.equal(bot.isBot, true);
+  assert.equal(bot.difficulty, "hard");
+  assert.equal(bot.name, botName("hard"));
+
+  // Changing difficulty replaces the same bot instead of duplicating it.
+  const replaced = room.setBot("easy");
+  assert.equal(replaced.ok, true);
+  assert.equal(replaced.updated, true);
+  assert.equal(room.order.filter((id) => id === BOT_ID).length, 1);
+  assert.equal(room.snapshot().players.find((p) => p.id === BOT_ID).difficulty, "easy");
+  assert.equal(room.snapshot().players.find((p) => p.id === BOT_ID).name, "Bot Mudah");
+  assert.equal(room.setBot("galaxy").ok, false);
+
+  // Humans cannot claim the reserved bot id.
+  assert.equal(room.addPlayer({ id: BOT_ID, name: "Fake" }), null);
+
+  assert.equal(room.startGame([p1, ...room.botPlayers()]).ok, true);
+  assert.deepEqual(room.order, ["u1", BOT_ID]);
+  const snap = room.snapshot();
+  assert.equal(snap.players.length, 2);
+  assert.equal(snap.players.find((p) => p.id === BOT_ID).isBot, true);
+  assert.equal(snap.players.find((p) => p.id === BOT_ID).difficulty, "easy");
+
+  // Bot controls locked once a round starts.
+  assert.equal(room.setBot("hard").ok, false);
+  assert.equal(room.removeBot().ok, false);
+
+  // If the human drops, the turn passes to the bot; bots count as active.
+  assert.equal(room.skipDisconnected(new Set(["u1"])), false);
+  assert.equal(room.skipDisconnected(new Set()), true);
+  assert.equal(room.turnId, BOT_ID);
+  assert.equal(room.skipDisconnected(new Set()), false);
+
+  assert.equal(room.roll(BOT_ID, diceSeq(2, 2, 2, 3, 3)).ok, true);
+  const scored = room.score(BOT_ID, "twos");
+  assert.equal(scored.ok, true);
+  assert.equal(scored.scored, 6);
+  assert.equal(room.turnId, "u1");
+
+  // Finish the round, then verify again keeps the bot with its difficulty.
+  while (room.phase === "playing") {
+    const id = room.turnId;
+    if (room.rollsLeft === 3) room.roll(id, diceSeq(1, 1, 1, 1, 1));
+    const p = room.players.get(id);
+    const cat = CATEGORIES.find((c) => p.scores[c] == null);
+    assert.equal(room.score(id, cat).ok, true);
+  }
+  assert.equal(room.phase, "finished");
+  assert.equal(room.setBot("hard").ok, false);
+  assert.equal(room.removeBot().ok, false);
+  assert.equal(room.again([p1, ...room.botPlayers()]).ok, true);
+  assert.deepEqual(room.order, ["u1", BOT_ID]);
+  assert.equal(room.players.get(BOT_ID).isBot, true);
+  assert.equal(room.players.get(BOT_ID).difficulty, "easy");
+
+  // Removing a bot works in the lobby.
+  const lobby = new YahtzeeRoom("yz-bot-remove");
+  lobby.addPlayer(p1);
+  lobby.setBot("medium");
+  assert.equal(lobby.removeBot().ok, true);
+  assert.equal(lobby.players.has(BOT_ID), false);
+  assert.equal(lobby.order.includes(BOT_ID), false);
+  assert.equal(lobby.removeBot().ok, false);
+});
+
+test("yahtzee room setHolds sets exact held dice and validates turn/timing", () => {
+  const room = new YahtzeeRoom("yz-setholds");
+  room.startGame([p1]);
+  assert.equal(room.setHolds("u1", [0, 2]).ok, false, "must roll first");
+  room.roll("u1", diceSeq(1, 2, 3, 4, 5));
+  const res = room.setHolds("u1", [0, 2, 2]);
+  assert.equal(res.ok, true);
+  assert.deepEqual(room.held, [true, false, true, false, false]);
+  assert.equal(room.setHolds("u1", [5]).ok, false);
+  assert.equal(room.setHolds("u2", [0]).ok, false);
+  assert.equal(room.setHolds("u1", []).ok, true);
+  assert.deepEqual(room.held, [false, false, false, false, false]);
+  room.roll("u1", diceSeq(6, 6, 6, 6, 6));
+  room.roll("u1", diceSeq(6, 6, 6, 6, 6));
+  assert.equal(room.setHolds("u1", [0]).ok, false, "no holds after final roll");
 });

@@ -48,6 +48,10 @@ export class YahtzeeView {
     this.lobbyPlayers = document.getElementById("yz-lobby-players");
     this.startBtn = document.getElementById("yz-start");
     this.startNote = document.getElementById("yz-start-note");
+    this.botDifficultyEl = document.getElementById("yz-bot-difficulty");
+    this.addBotBtn = document.getElementById("yz-add-bot");
+    this.removeBotBtn = document.getElementById("yz-remove-bot");
+    this.botNote = document.getElementById("yz-bot-note");
     this.turnName = document.getElementById("yz-turn-name");
     this.rollsBadge = document.getElementById("yz-rolls");
     this.diceEl = document.getElementById("yz-dice");
@@ -72,6 +76,14 @@ export class YahtzeeView {
     this.againBtn.addEventListener("click", () => {
       if (this.isHost() && this.state?.phase === "finished") this.send({ type: "yz_again" });
     });
+    this.addBotBtn.addEventListener("click", () => {
+      if (this.isHost() && this.state?.phase === "lobby") {
+        this.send({ type: "yz_add_bot", difficulty: this.botDifficultyEl.value });
+      }
+    });
+    this.removeBotBtn.addEventListener("click", () => {
+      if (this.isHost() && this.state?.phase === "lobby") this.send({ type: "yz_remove_bot" });
+    });
   }
 
   resetView() {
@@ -86,6 +98,10 @@ export class YahtzeeView {
     this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
     this.startBtn.disabled = true;
     this.startNote.textContent = "Menghubungkan ke room Yahtzee...";
+    this.addBotBtn.disabled = true;
+    this.removeBotBtn.hidden = true;
+    this.botDifficultyEl.disabled = true;
+    this.botNote.textContent = "Menghubungkan...";
     this.turnName.textContent = "Menghubungkan...";
   }
 
@@ -142,7 +158,11 @@ export class YahtzeeView {
       ? [...state.connected]
       : [...(state.players || [])];
     const hostId = state.hostId;
-    connected.sort((a, b) => (a.id === hostId ? -1 : 0) - (b.id === hostId ? -1 : 0) || a.name.localeCompare(b.name));
+    connected.sort((a, b) => (Number(b.id === hostId) - Number(a.id === hostId))
+      || (Number(!!a.isBot) - Number(!!b.isBot))
+      || a.name.localeCompare(b.name));
+    const bot = connected.find((p) => p.isBot) || null;
+    const humans = connected.filter((p) => !p.isBot).length;
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
@@ -157,7 +177,7 @@ export class YahtzeeView {
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : "siap";
+        badge.textContent = p.id === hostId ? "host" : p.isBot ? "bot" : "siap";
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -165,11 +185,35 @@ export class YahtzeeView {
     }
 
     const host = this.isHost();
+    this.botDifficultyEl.disabled = !host;
+    this.addBotBtn.disabled = !host;
+    this.addBotBtn.textContent = bot ? "Ganti Bot" : "Tambah Bot";
+    this.removeBotBtn.hidden = !host || !bot;
+    this.removeBotBtn.disabled = !host || !bot;
+    if (bot) this.botDifficultyEl.value = bot.difficulty || "medium";
+    this.botNote.textContent = host
+      ? (bot
+        ? `${bot.name} aktif. Pilih kesulitan lalu Ganti Bot, atau hapus bot.`
+        : "Pilih kesulitan lalu tambahkan bot ke room.")
+      : "Hanya host yang bisa mengatur bot.";
+
     this.startBtn.disabled = !host;
-    this.startBtn.textContent = host ? `Mulai Yahtzee (${connected.length} pemain)` : "Menunggu host";
-    if (!host) this.startNote.textContent = "Hanya host yang bisa memulai. Pemain lain otomatis ikut serta.";
-    else if (connected.length <= 1) this.startNote.textContent = "Kamu sendirian — bisa mulai untuk latihan, atau tunggu pemain lain bergabung.";
-    else this.startNote.textContent = `${connected.length} pemain siap. Semua yang terhubung akan ikut serta.`;
+    this.startBtn.textContent = host
+      ? `Mulai Yahtzee (${humans} pemain${bot ? " + bot" : ""})`
+      : "Menunggu host";
+    if (!host) {
+      this.startNote.textContent = bot
+        ? `${bot.name} ikut bermain. Hanya host yang bisa memulai.`
+        : "Hanya host yang bisa memulai. Pemain lain otomatis ikut serta.";
+    } else if (bot && humans <= 1) {
+      this.startNote.textContent = `Kamu melawan ${bot.name}. Tekan mulai untuk bermain.`;
+    } else if (bot) {
+      this.startNote.textContent = `${humans} pemain + ${bot.name} siap. Semua ikut serta.`;
+    } else if (humans <= 1) {
+      this.startNote.textContent = "Kamu sendirian — bisa mulai untuk latihan, tambah bot, atau tunggu pemain lain bergabung.";
+    } else {
+      this.startNote.textContent = `${humans} pemain siap. Semua yang terhubung akan ikut serta.`;
+    }
   }
 
   renderGame(state, prev, me) {
@@ -190,8 +234,11 @@ export class YahtzeeView {
         ? (state.rollsLeft > 0 ? `Lempar Dadu (${state.rollsLeft}x lagi)` : "Pilih kategori")
         : "Menunggu giliran";
     if (finished) this.hintEl.textContent = "Ronde selesai. Lihat hasil dan skor akhir di bawah.";
-    else if (!myTurn) this.hintEl.textContent = `Menunggu ${current?.name || "pemain"} melempar dadu...`;
-    else if (state.rollsLeft === 3) this.hintEl.textContent = "Tekan Lempar Dadu untuk memulai giliranmu.";
+    else if (!myTurn) {
+      this.hintEl.textContent = current?.isBot
+        ? `${current.name} sedang bermain...`
+        : `Menunggu ${current?.name || "pemain"} melempar dadu...`;
+    } else if (state.rollsLeft === 3) this.hintEl.textContent = "Tekan Lempar Dadu untuk memulai giliranmu.";
     else if (state.rollsLeft > 0) this.hintEl.textContent = "Klik dadu yang mau ditahan, lalu lempar lagi. Atau pilih kategori sekarang.";
     else this.hintEl.textContent = "Lemparan habis. Pilih kategori di tabel skor.";
 
@@ -287,7 +334,7 @@ export class YahtzeeView {
       if (p.id === state.turnId) th.classList.add("active");
       const name = document.createElement("span");
       name.className = "yz-pname";
-      name.textContent = p.name + (p.id === me ? " (kamu)" : "") + (p.id === state.hostId ? " (host)" : "");
+      name.textContent = p.name + (p.isBot ? " (bot)" : p.id === me ? " (kamu)" : "") + (p.id === state.hostId ? " (host)" : "");
       const total = document.createElement("small");
       total.className = "yz-ptotal";
       total.textContent = `${p.total} pts`;

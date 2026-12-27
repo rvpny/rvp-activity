@@ -427,6 +427,12 @@ kbd {
 .yz-lobby-info { display: flex; flex-direction: column; gap: 9px; }
 .yz-lobby-info p { margin: 0; }
 .yz-lobby-info .btn { width: 100%; }
+.yz-bot-row { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.yz-bot-row .mode-wrap { flex: 1 1 130px; justify-content: space-between; }
+.yz-bot-row .mode-select { flex: 1 1 auto; }
+.yz-bot-row .btn { flex: 1 1 130px; width: auto; }
+.yz-remove-bot[hidden] { display: none; }
+.yz-bot-note { color: var(--muted); }
 .yz-start-note { color: var(--muted); }
 .yz-layout { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 16px; align-items: start; justify-content: center; }
 .yz-main { display: grid; gap: 12px; min-width: 0; }

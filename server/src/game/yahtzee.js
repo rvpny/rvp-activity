@@ -18,6 +18,15 @@ export const CATEGORY_LABELS = {
   chance: "Chance",
 };
 
+export const BOT_ID = "__bot__";
+export const BOT_DIFFICULTIES = ["easy", "medium", "hard"];
+export const BOT_LABELS = { easy: "Mudah", medium: "Sedang", hard: "Sulit" };
+export const DEFAULT_BOT_DIFFICULTY = "medium";
+
+export function botName(difficulty) {
+  return `Bot ${BOT_LABELS[difficulty] || BOT_LABELS[DEFAULT_BOT_DIFFICULTY]}`;
+}
+
 const FACE = { ones: 1, twos: 2, threes: 3, fours: 4, fives: 5, sixes: 6 };
 
 function countsOf(dice) {
@@ -79,6 +88,8 @@ function summary(player) {
   return {
     id: player.id,
     name: player.name,
+    isBot: !!player.isBot,
+    difficulty: player.isBot ? player.difficulty : null,
     scores,
     upperSubtotal,
     upperBonus,
@@ -100,7 +111,16 @@ function normalizeUsers(users) {
     const id = String(user.id);
     if (seen.has(id)) continue;
     seen.add(id);
-    out.push({ id, name: String(user.name || "Player").slice(0, 32) });
+    const isBot = !!user.isBot;
+    const difficulty = isBot && BOT_DIFFICULTIES.includes(user.difficulty)
+      ? user.difficulty
+      : DEFAULT_BOT_DIFFICULTY;
+    out.push({
+      id,
+      name: isBot ? botName(difficulty) : String(user.name || "Player").slice(0, 32),
+      isBot,
+      difficulty: isBot ? difficulty : null,
+    });
   }
   return out;
 }
@@ -127,6 +147,7 @@ export class YahtzeeRoom {
   addPlayer(user) {
     if (!user || user.id == null) return null;
     const id = String(user.id);
+    if (id === BOT_ID) return null;
     const name = String(user.name || "Player").slice(0, 32);
     const existing = this.players.get(id);
     if (existing) {
@@ -135,10 +156,49 @@ export class YahtzeeRoom {
     }
     // Finished standings stay frozen; new arrivals join the next round.
     if (this.phase === "finished") return null;
-    const player = { id, name, scores: emptyScores() };
+    const player = { id, name, scores: emptyScores(), isBot: false };
     this.players.set(id, player);
     this.order.push(id);
     return player;
+  }
+
+  setBot(difficulty) {
+    if (this.phase !== "lobby") return { ok: false, reason: "Bot hanya bisa diatur di lobby." };
+    if (!BOT_DIFFICULTIES.includes(difficulty)) return { ok: false, reason: "Kesulitan bot tidak dikenal." };
+    const name = botName(difficulty);
+    let bot = this.players.get(BOT_ID);
+    const updated = !!bot;
+    if (bot) {
+      bot.name = name;
+      bot.difficulty = difficulty;
+      bot.isBot = true;
+    } else {
+      bot = { id: BOT_ID, name, scores: emptyScores(), isBot: true, difficulty };
+      this.players.set(BOT_ID, bot);
+      this.order.push(BOT_ID);
+    }
+    this.version += 1;
+    return {
+      ok: true,
+      updated,
+      bot: { id: bot.id, name: bot.name, isBot: true, difficulty: bot.difficulty },
+    };
+  }
+
+  removeBot() {
+    if (this.phase !== "lobby") return { ok: false, reason: "Bot hanya bisa dihapus di lobby." };
+    if (!this.players.has(BOT_ID)) return { ok: false, reason: "Belum ada bot." };
+    this.players.delete(BOT_ID);
+    this.order = this.order.filter((id) => id !== BOT_ID);
+    this.version += 1;
+    return { ok: true };
+  }
+
+  botPlayers() {
+    return this.order
+      .map((id) => this.players.get(id))
+      .filter((p) => p && p.isBot)
+      .map((p) => ({ id: p.id, name: p.name, isBot: true, difficulty: p.difficulty }));
   }
 
   startGame(users, now = Date.now()) {
@@ -157,7 +217,9 @@ export class YahtzeeRoom {
     this.players = new Map();
     this.order = [];
     for (const user of list) {
-      this.players.set(user.id, { id: user.id, name: user.name, scores: emptyScores() });
+      const player = { id: user.id, name: user.name, scores: emptyScores(), isBot: !!user.isBot };
+      if (user.isBot) player.difficulty = user.difficulty;
+      this.players.set(user.id, player);
       this.order.push(user.id);
     }
     this.phase = "playing";
@@ -200,6 +262,22 @@ export class YahtzeeRoom {
     if (this.rollsLeft === 3) return { ok: false, reason: "Lempar dadu dulu sebelum menahan." };
     if (this.rollsLeft <= 0) return { ok: false, reason: "Lemparan habis. Pilih kategori." };
     this.held[i] = !this.held[i];
+    this.version += 1;
+    return { ok: true, snapshot: this.snapshot(now) };
+  }
+
+  // Bot runner sets the whole held set at once; never exposed as a client action.
+  setHolds(userId, indices, now = Date.now()) {
+    if (this.phase !== "playing") return { ok: false, reason: "Game belum berjalan." };
+    if (this.turnId !== String(userId)) return { ok: false, reason: "Bukan giliranmu." };
+    if (this.rollsLeft === 3 || this.rollsLeft <= 0) return { ok: false, reason: "Tidak bisa menahan sekarang." };
+    const set = new Set();
+    for (const raw of Array.isArray(indices) ? indices : []) {
+      const i = Number(raw);
+      if (!Number.isInteger(i) || i < 0 || i > 4) return { ok: false, reason: "Dadu tidak valid." };
+      set.add(i);
+    }
+    this.held = this.held.map((_, i) => set.has(i));
     this.version += 1;
     return { ok: true, snapshot: this.snapshot(now) };
   }
@@ -275,13 +353,14 @@ export class YahtzeeRoom {
   skipDisconnected(connectedIds) {
     if (this.phase !== "playing") return false;
     const connected = connectedIds instanceof Set ? connectedIds : new Set(connectedIds || []);
+    const isActive = (player) => !!player && (player.isBot || connected.has(player.id));
     const current = this.currentPlayer();
-    if (current && connected.has(current.id)) return false;
+    if (isActive(current)) return false;
     const idx = this.order.indexOf(this.turnId);
     for (let step = 1; step <= this.order.length; step++) {
       const nextId = this.order[(idx + step) % this.order.length];
       const player = this.players.get(nextId);
-      if (player && connected.has(nextId) && !isFull(player)) {
+      if (isActive(player) && !isFull(player)) {
         this.turnId = nextId;
         this.dice = [0, 0, 0, 0, 0];
         this.held = [false, false, false, false, false];
