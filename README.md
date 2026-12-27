@@ -1,9 +1,14 @@
-# SET — Discord Activity
+# RVP Game Hub — Discord Activity
 
-Shared-board SET for Discord Activities (iframe). Server is authoritative.
+Multi-game Discord Activity hub: choose between shared-board **SET** and turn-based **Yahtzee** versus. Server is authoritative.
 
-## What it is
-- **Lobby** on entry; choose **Solo** or **Multiplayer**, then start
+## Home / game chooser
+- On launch, pick SET or Yahtzee; each game has its own screen and WS room state
+- Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room
+- Brand/HUD and page title follow the selected game
+
+## SET
+- **Lobby**: choose **Solo** or **Multiplayer**, pick mode, then start
 - **Host** is the first currently connected player and transfers if host disconnects; only host can start or reshuffle
 - 12 cards on board; multiplayer players in the same Activity instance share a board, solo uses a private board
 - pick 3 cards → server validates SET rule → score + board refills
@@ -15,6 +20,15 @@ Shared-board SET for Discord Activities (iframe). Server is authoritative.
 - **Result showcase**: when a round ends, an overlay shows the winner, round duration, fastest SET, longest streak, and final standings; host can pick the next mode and **Main lagi**
 - **Quick reactions**: preset emoji reactions float for everyone in the room during an active round (server-validated, rate-limited, not persisted)
 - scores stored in local SQLite (`server/data/set.db`) and reloaded after a server restart
+
+## Yahtzee
+- **Lobby**: everyone connected in the room plays; host starts (**2, 3, or more players**, also works solo for practice)
+- **Turn-based**: players take turns in order; each turn has up to **3 rolls** of 5 dice, click dice to **hold** them between rolls
+- **13 categories**: Ones–Sixes, Three/Four of a Kind, Full House, Small/Large Straight, Yahtzee, Chance; upper bonus **+35** when upper subtotal ≥ 63
+- **Server-authoritative**: out-of-turn rolls/scores, category reuse, invalid holds, and fourth rolls are rejected
+- **Disconnects**: if the player whose turn it is drops, the turn passes to the next connected player; late joiners get a fresh card
+- **Result**: overlay shows winner (or tie), duration, final standings; host can start **Main lagi** with connected players
+- Yahtzee state lives in server memory only (not persisted to SQLite); rooms are pruned LRU
 
 ## Run (local dev, PC + cloudflared)
 
@@ -77,11 +91,12 @@ Serve/tunnel port `3001` and point URL Mapping to that host.
 ## Test
 ```powershell
 npm test
+node --test client/test/*.test.js
 ```
 
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.
-- Room key = Discord Activity `instanceId`, so each launch gets its own board; local dev uses room `local`.
-- Scores persist in SQLite (`server/data/set.db`, `node:sqlite`); a room reloads them when first touched, so points survive a server restart.
+- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET and Yahtzee on the same key are isolated.
+- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee is in-memory only and resets on server restart.
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
 - Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.

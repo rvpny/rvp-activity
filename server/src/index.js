@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { exchangeCode } from "./auth.js";
 import { RoomStore } from "./game/room.js";
+import { YahtzeeStore, CATEGORY_LABELS } from "./game/yahtzee.js";
 import { openDb } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,7 @@ const rooms = new RoomStore({
   loadState: (roomId) => db.loadRoomState(roomId),
   isSolo: (roomId) => soloRoomIds.has(roomId),
 });
+const yahtzeeRooms = new YahtzeeStore({ max: 100 });
 
 function persistRoom(room) {
   if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
@@ -84,7 +86,7 @@ app.get("/terms-of-service", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ketentuan Layanan - RVP SET Activity</title>
+  <title>Ketentuan Layanan - RVP Game Hub</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -98,14 +100,14 @@ app.get("/terms-of-service", (_req, res) => {
 </head>
 <body>
   <h1>Ketentuan Layanan (Terms of Service)</h1>
-  <p><strong>RVP SET Activity</strong> adalah Discord Activity yang menyediakan permainan SET multiplayer berbasis server.</p>
+  <p><strong>RVP Game Hub</strong> adalah Discord Activity yang menyediakan permainan SET dan Yahtzee multiplayer berbasis server.</p>
   <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
 
   <h2>1. Penerimaan Ketentuan</h2>
   <p>Dengan membuka atau menggunakan aplikasi ini, Anda setuju dengan ketentuan layanan ini. Jika Anda tidak setuju, jangan gunakan aplikasi ini.</p>
 
   <h2>2. Deskripsi Layanan</h2>
-  <p>Aplikasi ini adalah permainan kartu SET berbasis Discord Activity. Pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Semua permainan divalidasi oleh server (server-authoritative).</p>
+  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Semua permainan divalidasi oleh server (server-authoritative).</p>
 
   <h2>3. Kelayakan Pengguna</h2>
   <p>Anda harus memiliki akun Discord yang aktif dan berusia minimal 13 tahun (atau usia minimum sesuai ketentuan Discord di wilayah Anda).</p>
@@ -118,7 +120,7 @@ app.get("/terms-of-service", (_req, res) => {
   </ul>
 
   <h2>5. Hak Kekayaan Intelektual</h2>
-  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET adalah merek dagang yang terkait dengan permainan kartu SET.</p>
+  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing.</p>
 
   <h2>6. Penolakan Jaminan</h2>
   <p>Aplikasi disediakan "sebagaimana adanya" tanpa jaminan apapun. Kami tidak jamin ketersediaan, kinerja, atau kelangsungan aplikasi kapan pun.</p>
@@ -135,7 +137,7 @@ app.get("/terms-of-service", (_req, res) => {
   <h2>10. Kontak</h2>
   <p>Jika Anda memiliki pertanyaan tentang ketentuan ini, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
 
-  <div class="meta">RVP SET Activity · https://set.rvp.my.id</div>
+  <div class="meta">RVP Game Hub · https://set.rvp.my.id</div>
 </body>
 </html>`);
 });
@@ -146,7 +148,7 @@ app.get("/privacy-policy", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kebijakan Privasi - RVP SET Activity</title>
+  <title>Kebijakan Privasi - RVP Game Hub</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -160,7 +162,7 @@ app.get("/privacy-policy", (_req, res) => {
 </head>
 <body>
   <h1>Kebijakan Privasi (Privacy Policy)</h1>
-  <p><strong>RVP SET Activity</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
+  <p><strong>RVP Game Hub</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
   <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
 
   <h2>1. Informasi yang Kami Kumpulkan</h2>
@@ -172,8 +174,9 @@ app.get("/privacy-policy", (_req, res) => {
   </ul>
   <p>Selama permainan, kami mencatat:</p>
   <ul>
-    <li>Skor, streak, dan waktu terbaik (best time) per ruangan</li>
+    <li>Skor SET, streak, dan waktu terbaik (best time) per ruangan</li>
     <li>Penggunaan hint harian (tanggal terakhir penggunaan hint)</li>
+    <li>Skor Yahtzee hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
   </ul>
 
   <h2>2. Informasi yang TIDAK Kami Kumpulkan</h2>
@@ -188,7 +191,7 @@ app.get("/privacy-policy", (_req, res) => {
   <ul>
     <li>Menampilkan papan peringkat (leaderboard) dan skor Anda di antarmuka permainan.</li>
     <li>Membatasi hint satu kali per hari per pengguna.</li>
-    <li>Melestarikan skor Anda setelah server di-restart (disimpan di database SQLite lokal).</li>
+    <li>Melestarikan skor SET Anda setelah server di-restart (disimpan di database SQLite lokal).</li>
   </ul>
 
   <h2>4. Penyimpanan Data</h2>
@@ -215,7 +218,7 @@ app.get("/privacy-policy", (_req, res) => {
   <h2>9. Kontak</h2>
   <p>Jika Anda memiliki pertanyaan atau permintaan privasi, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
 
-  <div class="meta">RVP SET Activity · https://set.rvp.my.id</div>
+  <div class="meta">RVP Game Hub · https://set.rvp.my.id</div>
 </body>
 </html>`);
 });
@@ -258,7 +261,10 @@ function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
-const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750, react: 300 };
+const RATE_MS = {
+  claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750, react: 300,
+  yz_start: 750, yz_again: 750, yz_roll: 120, yz_hold: 80, yz_score: 250,
+};
 const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
   const ms = RATE_MS[type];
@@ -271,13 +277,17 @@ function allowRate(ws, type) {
   return true;
 }
 
+function clientGame(client) {
+  return client.game === "yahtzee" ? "yahtzee" : "set";
+}
+
 function clientId(client) {
   return String(client.user?.id || "").slice(0, 64);
 }
 
-function hostId(roomId) {
+function hostId(roomId, game = "set") {
   for (const client of wss.clients) {
-    if (client.readyState !== client.OPEN || client.roomId !== roomId) continue;
+    if (client.readyState !== client.OPEN || client.roomId !== roomId || clientGame(client) !== game) continue;
     const id = clientId(client);
     if (id) return id;
   }
@@ -286,25 +296,55 @@ function hostId(roomId) {
 
 function isHost(ws) {
   const id = clientId(ws);
-  return !!id && hostId(ws.roomId) === id;
+  return !!id && hostId(ws.roomId, clientGame(ws)) === id;
 }
 
-function broadcast(roomId, msg, skip = null) {
+function broadcast(roomId, msg, skip = null, game = "set") {
   const text = JSON.stringify(msg);
   for (const client of wss.clients) {
-    if (client !== skip && client.readyState === client.OPEN && client.roomId === roomId) client.send(text);
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== roomId || clientGame(client) !== game) continue;
+    client.send(text);
   }
 }
 
-function connectedPlayers(roomId) {
+function connectedPlayers(roomId, game = "set", exclude = null) {
   const players = new Map();
   for (const client of wss.clients) {
-    if (client.readyState !== client.OPEN || client.roomId !== roomId) continue;
+    if (client === exclude || client.readyState !== client.OPEN || client.roomId !== roomId || clientGame(client) !== game) continue;
     const id = clientId(client);
     if (!id) continue;
     players.set(id, { id, name: String(client.user?.name || "Player").slice(0, 32) });
   }
   return [...players.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function yahtzeeUsers(roomId) {
+  const connected = connectedPlayers(roomId, "yahtzee");
+  const host = hostId(roomId, "yahtzee");
+  return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
+}
+
+function sendYahtzeeState(ws, room, extra = {}) {
+  safeSend(ws, {
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "yahtzee"),
+    hostId: hostId(room.id, "yahtzee"),
+    ...extra,
+  });
+}
+
+function yahtzeeBroadcast(room, extra = {}, skip = null) {
+  const base = {
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "yahtzee"),
+    hostId: hostId(room.id, "yahtzee"),
+    ...extra,
+  };
+  const text = JSON.stringify(base);
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "yahtzee") continue;
+    client.send(text);
+  }
 }
 
 function broadcastPlayers(roomId) {
@@ -323,13 +363,74 @@ function broadcastPlayers(roomId) {
 function broadcastState(room, extra = {}, skip = null) {
   const base = { ...room.snapshot(), connected: connectedPlayers(room.id), hostId: hostId(room.id), ...extra };
   for (const client of wss.clients) {
-    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id) continue;
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "set") continue;
     client.send(JSON.stringify({ ...base, you: room.playerRow(client.user.id) }));
   }
 }
 
 function sendState(ws, room, extra = {}) {
   safeSend(ws, { ...room.snapshot(), connected: connectedPlayers(room.id), hostId: hostId(room.id), ...extra, you: room.playerRow(ws.user.id) });
+}
+
+function yzError(ws, message) {
+  safeSend(ws, { type: "yz_error", message });
+}
+
+function handleYahtzeeMessage(ws, msg) {
+  const room = yahtzeeRooms.peek(ws.roomId);
+  if (!room) return;
+
+  if (msg.type === "yz_start") {
+    if (room.phase !== "lobby") return yzError(ws, "Game sudah berjalan.");
+    if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa memulai.");
+    if (!allowRate(ws, "yz_start")) return yzError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.startGame(yahtzeeUsers(room.id));
+    if (!res.ok) return yzError(ws, res.reason);
+    const first = room.currentPlayer();
+    yahtzeeBroadcast(room, { notice: `Yahtzee dimulai! Giliran ${first?.name || "pemain"}.` });
+    return;
+  }
+
+  if (msg.type === "yz_roll") {
+    if (!allowRate(ws, "yz_roll")) return yzError(ws, "Terlalu cepat.");
+    const res = room.roll(ws.user.id);
+    if (!res.ok) return yzError(ws, res.reason);
+    yahtzeeBroadcast(room);
+    return;
+  }
+
+  if (msg.type === "yz_hold") {
+    if (!allowRate(ws, "yz_hold")) return;
+    const res = room.toggleHold(ws.user.id, msg.index);
+    if (!res.ok) return yzError(ws, res.reason);
+    yahtzeeBroadcast(room);
+    return;
+  }
+
+  if (msg.type === "yz_score") {
+    if (!allowRate(ws, "yz_score")) return yzError(ws, "Terlalu cepat.");
+    const res = room.score(ws.user.id, msg.category);
+    if (!res.ok) return yzError(ws, res.reason);
+    let notice = `${res.player.name} — ${CATEGORY_LABELS[res.category] || res.category}: ${res.scored} poin.`;
+    if (res.finished && room.winner) {
+      notice = room.winner.tied
+        ? `Seri! ${room.winners.map((p) => p.name).join(", ")} — ${room.winner.total} poin.`
+        : `${room.winner.name} menang Yahtzee dengan ${room.winner.total} poin!`;
+    }
+    yahtzeeBroadcast(room, { notice });
+    return;
+  }
+
+  if (msg.type === "yz_again") {
+    if (room.phase !== "finished") return yzError(ws, "Game belum selesai.");
+    if (!isHost(ws)) return yzError(ws, "Hanya host yang bisa memulai ronde baru.");
+    if (!allowRate(ws, "yz_again")) return yzError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.again(yahtzeeUsers(room.id));
+    if (!res.ok) return yzError(ws, res.reason);
+    const first = room.currentPlayer();
+    yahtzeeBroadcast(room, { notice: `Ronde baru dimulai! Giliran ${first?.name || "pemain"}.` });
+    return;
+  }
 }
 
 wss.on("connection", (ws) => {
@@ -343,21 +444,48 @@ wss.on("connection", (ws) => {
     if (msg.type === "hello") {
       // Discord Activity instance groups players; local dev falls back to one room.
       const roomKey = cleanRoomKey(msg.room);
+      const game = msg.game === "yahtzee" ? "yahtzee" : "set";
       const sharedRoomId = roomKey;
       const oldRoomId = ws.roomId;
+      const oldGame = clientGame(ws);
+      ws.game = game;
       ws.roomId = roomKey;
       ws.sharedRoomId = sharedRoomId;
-      const room = rooms.get(roomKey);
       const id = String(msg.user?.id || ws.user.id).slice(0, 64);
       const name = String(msg.user?.name || "Player").slice(0, 32);
       ws.user = { id, name };
+      if (oldRoomId && (oldRoomId !== roomKey || oldGame !== game)) {
+        if (oldGame === "yahtzee") {
+          const old = yahtzeeRooms.peek(oldRoomId);
+          if (old) yahtzeeBroadcast(old);
+        } else broadcastPlayers(oldRoomId);
+      }
+
+      if (game === "yahtzee") {
+        const yzRoom = yahtzeeRooms.get(roomKey);
+        yzRoom.addPlayer(ws.user);
+        const notice = yzRoom.phase === "lobby"
+          ? "Pilih pemain, lalu host mulai Yahtzee."
+          : yzRoom.phase === "playing"
+            ? "Game Yahtzee sedang berjalan."
+            : "Game selesai. Host bisa memulai ronde baru.";
+        sendYahtzeeState(ws, yzRoom, { notice });
+        yahtzeeBroadcast(yzRoom, { notice: `${name} bergabung.` }, ws);
+        return;
+      }
+
+      const room = rooms.get(roomKey);
       room.upsertPlayer(ws.user);
       const notice = room.phase === "lobby"
         ? "Pilih Solo atau Multiplayer."
         : "Match sedang berjalan.";
       sendState(ws, room, { notice });
-      if (oldRoomId && oldRoomId !== roomKey) broadcastPlayers(oldRoomId);
       broadcastPlayers(roomKey);
+      return;
+    }
+
+    if (clientGame(ws) === "yahtzee") {
+      handleYahtzeeMessage(ws, msg);
       return;
     }
 
@@ -503,7 +631,21 @@ wss.on("connection", (ws) => {
   });
 
   ws.on("close", () => {
-    if (ws.roomId) broadcastPlayers(ws.roomId);
+    if (!ws.roomId) return;
+    if (clientGame(ws) === "yahtzee") {
+      const room = yahtzeeRooms.peek(ws.roomId);
+      if (!room) return;
+      if (room.phase === "playing") {
+        const connected = new Set(connectedPlayers(room.id, "yahtzee", ws).map((p) => p.id));
+        if (room.skipDisconnected(connected)) {
+          yahtzeeBroadcast(room, { notice: `${ws.user?.name || "Pemain"} terputus. Giliran dilewati.` });
+          return;
+        }
+      }
+      yahtzeeBroadcast(room);
+      return;
+    }
+    broadcastPlayers(ws.roomId);
   });
 
   safeSend(ws, { type: "error", message: "Send hello to join." });

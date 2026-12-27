@@ -2,8 +2,18 @@ import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
+import { YahtzeeView } from "./yahtzee.js";
 
 const statusEl = document.getElementById("status");
+const homeEl = document.getElementById("home");
+const setViewEl = document.getElementById("set-view");
+const yahtzeeViewEl = document.getElementById("yahtzee-view");
+const setHudEl = document.getElementById("set-hud");
+const homeBtn = document.getElementById("home-btn");
+const pickSetBtn = document.getElementById("pick-set");
+const pickYahtzeeBtn = document.getElementById("pick-yahtzee");
+const brandEyebrow = document.getElementById("brand-eyebrow");
+const brandBadge = document.getElementById("brand-badge");
 const playersEl = document.getElementById("players");
 const scoreEl = document.getElementById("hud-score");
 const deckEl = document.getElementById("hud-deck");
@@ -76,6 +86,18 @@ let hintUsedToday = false;
 let isSoloRoom = false;
 let leaveArmed = false;
 let leaveTimer = null;
+let currentGame = null; // "set" | "yahtzee" | null (home)
+let reconnectTimer = null;
+
+function sendYz(msg) {
+  return currentGame === "yahtzee" && send(msg);
+}
+
+const yzView = new YahtzeeView({
+  send: sendYz,
+  getMe: () => auth.user.id,
+  onCelebrate: burstConfetti,
+});
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -365,6 +387,71 @@ function burstConfetti() {
   setTimeout(() => { confettiEl.innerHTML = ""; }, 1800);
 }
 
+function setChrome(game) {
+  homeEl.hidden = game !== null;
+  setViewEl.hidden = game !== "set";
+  yahtzeeViewEl.hidden = game !== "yahtzee";
+  setHudEl.hidden = game !== "set";
+  homeBtn.hidden = game === null;
+  if (game === "set") {
+    brandEyebrow.textContent = "Discord Activity · Game Triple";
+    brandBadge.textContent = "SET";
+    document.title = "RVP · SET";
+  } else if (game === "yahtzee") {
+    brandEyebrow.textContent = "Discord Activity · Versus Dadu";
+    brandBadge.textContent = "YAHTZEE";
+    document.title = "RVP · Yahtzee";
+  } else {
+    brandEyebrow.textContent = "Discord Activity · Game Hub";
+    brandBadge.textContent = "GAMES";
+    document.title = "RVP · Game Hub";
+  }
+}
+
+function disconnectSocket() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  const old = ws;
+  ws = null;
+  if (old) {
+    try { old.close(); } catch { /* ignore */ }
+  }
+}
+
+function openGame(game) {
+  if (game !== "set" && game !== "yahtzee") return;
+  disconnectSocket();
+  currentGame = game;
+  if (game === "set") {
+    yzView.resetView();
+    closeResult();
+    board.clearSelection();
+    board.setState({ version: -1, board: [] });
+    setView("lobby");
+    setChrome("set");
+    setStatus("Menghubungkan ke SET...", "info");
+  } else {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    yzView.resetView();
+    setChrome("yahtzee");
+    setStatus("Menghubungkan ke Yahtzee...", "info");
+  }
+  connect();
+}
+
+function goHome() {
+  disconnectSocket();
+  currentGame = null;
+  closeResult();
+  if (phase === "playing") setView("lobby");
+  board.clearSelection();
+  yzView.resetView();
+  setChrome(null);
+  setStatus("Pilih game untuk mulai.", "info");
+}
+
 function setView(value) {
   phase = value === "playing" ? "playing" : "lobby";
   lobbyEl.hidden = phase === "playing";
@@ -437,6 +524,9 @@ for (const btn of reactionBtns) {
     if (isPlaying() && !roundFinished) send({ type: "react", emoji: btn.dataset.emoji });
   });
 }
+pickSetBtn.addEventListener("click", () => openGame("set"));
+pickYahtzeeBtn.addEventListener("click", () => openGame("yahtzee"));
+homeBtn.addEventListener("click", goHome);
 modeSelect.addEventListener("change", () => syncModeInfo(modeSelect.value));
 
 document.addEventListener("click", (event) => {
@@ -481,18 +571,31 @@ function send(msg) {
 }
 
 function connect() {
+  if (!currentGame) return;
+  disconnectSocket();
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}${apiBase}/ws`);
-  ws.addEventListener("open", () => {
-    send({ type: "hello", room: instanceId, user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" } });
-    setStatus("Tersambung. Pilih Solo atau Multiplayer.", "good");
+  const socket = new WebSocket(`${proto}//${location.host}${apiBase}/ws`);
+  ws = socket;
+  socket.addEventListener("open", () => {
+    if (ws !== socket) return;
+    send({
+      type: "hello",
+      game: currentGame,
+      room: instanceId,
+      user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" },
+    });
+    if (currentGame === "set") setStatus("Tersambung. Pilih Solo atau Multiplayer.", "good");
+    else setStatus("Tersambung ke room Yahtzee.", "good");
   });
-  ws.addEventListener("close", () => {
+  socket.addEventListener("close", () => {
+    if (ws !== socket) return;
+    ws = null;
     disconnectedSelection = [...board.selected];
     setStatus("Terputus. Menghubungkan ulang...", "bad");
-    setTimeout(connect, 1200);
+    reconnectTimer = setTimeout(connect, 1200);
   });
-  ws.addEventListener("message", (ev) => {
+  socket.addEventListener("message", (ev) => {
+    if (ws !== socket) return;
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     handle(msg);
@@ -500,6 +603,18 @@ function connect() {
 }
 
 function handle(msg) {
+  if (currentGame === "yahtzee") {
+    if (msg.type === "yz_error") {
+      setStatus(msg.message || "Aksi gagal.", "bad");
+      return;
+    }
+    if (msg.game === "yahtzee") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      yzView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame !== "set") return;
   if (msg.type === "state") {
     const playing = msg.phase === "playing";
     hostId = msg.hostId || null;
@@ -651,21 +766,27 @@ async function setupDiscord() {
 }
 
 async function start() {
+  let message = "Pilih game untuk mulai.";
+  let tone = "info";
   try {
     if (isDiscord) {
-      setStatus("Otorisasi Discord…");
+      setStatus("Otorisasi Discord...");
       await setupDiscord();
     } else {
       // ?room=name lets you test several "instances" locally; default keeps one shared dev room.
       instanceId = params.get("room") || null;
-      setStatus("Mode lokal (tanpa Discord SDK). Buka dalam Discord untuk autentikasi nyata.", "info");
+      message = "Mode lokal (tanpa Discord SDK). Pilih game untuk mulai.";
     }
   } catch (err) {
     console.error(err);
-    setStatus(`Otorisasi gagal: ${err.message}. Menjalankan mode lokal.`, "bad");
+    message = `Otorisasi gagal: ${err.message}. Mode lokal aktif. Pilih game untuk mulai.`;
+    tone = "bad";
     // Fall through to local mode so UI is still testable.
   }
-  connect();
+  currentGame = null;
+  setChrome(null);
+  yzView.resetView();
+  setStatus(message, tone);
 }
 
 syncMute();
