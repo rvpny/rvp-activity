@@ -14,6 +14,14 @@ import {
   DEFAULT_BOT_DIFFICULTY,
 } from "./game/yahtzee.js";
 import { chooseBotAction } from "./game/yahtzee-bot.js";
+import {
+  Connect4Store,
+  C4_BOT_ID,
+  C4_DIFFICULTIES,
+  C4_DEFAULT_BOT_DIFFICULTY,
+} from "./game/connect4.js";
+import { chooseBotMove } from "./game/connect4-bot.js";
+import { KataStore } from "./game/kata.js";
 import { openDb } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -22,6 +30,8 @@ const CLIENT_DIST = path.resolve(__dirname, "../../client/dist");
 const DATA_DB = process.env.SET_DB || path.resolve(__dirname, "../data/set.db");
 const rawBotDelay = Number(process.env.YZ_BOT_DELAY_MS);
 const YZ_BOT_DELAY_MS = Number.isFinite(rawBotDelay) ? Math.min(5000, Math.max(0, rawBotDelay)) : 500;
+const rawC4Delay = Number(process.env.C4_BOT_DELAY_MS);
+const C4_BOT_DELAY_MS = Number.isFinite(rawC4Delay) ? Math.min(5000, Math.max(0, rawC4Delay)) : 600;
 
 const app = express();
 app.use(express.json());
@@ -42,6 +52,10 @@ const rooms = new RoomStore({
 });
 const yahtzeeRooms = new YahtzeeStore({ max: 100 });
 const yzBotTimers = new Map();
+const c4Rooms = new Connect4Store({ max: 100 });
+const c4BotTimers = new Map();
+const kataRooms = new KataStore({ max: 100 });
+const kataTimers = new Map();
 
 function persistRoom(room) {
   if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
@@ -110,14 +124,14 @@ app.get("/terms-of-service", (_req, res) => {
 </head>
 <body>
   <h1>Ketentuan Layanan (Terms of Service)</h1>
-  <p><strong>RVP Game Hub</strong> adalah Discord Activity yang menyediakan permainan SET dan Yahtzee multiplayer berbasis server.</p>
-  <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
+  <p><strong>RVP Game Hub</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, dan Kata Rahasia multiplayer berbasis server.</p>
+  <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
 
   <h2>1. Penerimaan Ketentuan</h2>
   <p>Dengan membuka atau menggunakan aplikasi ini, Anda setuju dengan ketentuan layanan ini. Jika Anda tidak setuju, jangan gunakan aplikasi ini.</p>
 
   <h2>2. Deskripsi Layanan</h2>
-  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Semua permainan divalidasi oleh server (server-authoritative).</p>
+  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Di Empat Sejajar, dua pemain (atau satu pemain melawan bot) bergiliran menjatuhkan keping pada papan 7×6 hingga empat keping sejajar; pemain yang terputus dianggap kalah. Di Kata Rahasia, pemain menebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf dalam 5 ronde berbatas waktu; jawaban benar bernilai +10 poin dan maksimal 3 tebakan salah per ronde. Semua permainan divalidasi oleh server (server-authoritative).</p>
 
   <h2>3. Kelayakan Pengguna</h2>
   <p>Anda harus memiliki akun Discord yang aktif dan berusia minimal 13 tahun (atau usia minimum sesuai ketentuan Discord di wilayah Anda).</p>
@@ -130,7 +144,7 @@ app.get("/terms-of-service", (_req, res) => {
   </ul>
 
   <h2>5. Hak Kekayaan Intelektual</h2>
-  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing.</p>
+  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing. Empat Sejajar dan Kata Rahasia adalah permainan orisinal RVP.</p>
 
   <h2>6. Penolakan Jaminan</h2>
   <p>Aplikasi disediakan "sebagaimana adanya" tanpa jaminan apapun. Kami tidak jamin ketersediaan, kinerja, atau kelangsungan aplikasi kapan pun.</p>
@@ -173,7 +187,7 @@ app.get("/privacy-policy", (_req, res) => {
 <body>
   <h1>Kebijakan Privasi (Privacy Policy)</h1>
   <p><strong>RVP Game Hub</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
-  <p><strong>Tanggal efektif:</strong> 9 Desember 2026</p>
+  <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
 
   <h2>1. Informasi yang Kami Kumpulkan</h2>
   <p>Saat Anda menggunakan aplikasi ini melalui Discord, kami menerima data berikut dari Discord SDK:</p>
@@ -186,7 +200,7 @@ app.get("/privacy-policy", (_req, res) => {
   <ul>
     <li>Skor SET, streak, dan waktu terbaik (best time) per ruangan</li>
     <li>Penggunaan hint harian (tanggal terakhir penggunaan hint)</li>
-    <li>Skor Yahtzee hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
+    <li>Skor dan riwayat ronde Yahtzee, Empat Sejajar, dan Kata Rahasia hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
   </ul>
 
   <h2>2. Informasi yang TIDAK Kami Kumpulkan</h2>
@@ -275,6 +289,9 @@ const RATE_MS = {
   claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750, react: 300,
   yz_start: 750, yz_again: 750, yz_roll: 120, yz_hold: 80, yz_score: 250,
   yz_add_bot: 300, yz_remove_bot: 300,
+  c4_start: 500, c4_again: 500, c4_lobby: 500, c4_drop: 150,
+  c4_add_bot: 300, c4_remove_bot: 300,
+  kata_start: 500, kata_again: 500, kata_guess: 150,
 };
 const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
@@ -289,7 +306,8 @@ function allowRate(ws, type) {
 }
 
 function clientGame(client) {
-  return client.game === "yahtzee" ? "yahtzee" : "set";
+  if (client.game === "yahtzee" || client.game === "connect4" || client.game === "kata") return client.game;
+  return "set";
 }
 
 function clientId(client) {
@@ -438,6 +456,316 @@ function runYzBotStep(roomId) {
   syncYzBotTimer(room);
 }
 
+function connect4Users(roomId) {
+  const connected = connectedPlayers(roomId, "connect4");
+  const host = hostId(roomId, "connect4");
+  return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
+}
+
+function connect4RoundUsers(room) {
+  const [host, ...rest] = connect4Users(room.id);
+  if (!host) return [...room.botPlayers(), ...rest];
+  return [host, ...room.botPlayers(), ...rest];
+}
+
+function connect4Present(room) {
+  return [...connectedPlayers(room.id, "connect4"), ...room.botPlayers()];
+}
+
+function sendConnect4State(ws, room, extra = {}) {
+  safeSend(ws, {
+    ...room.snapshot(),
+    connected: connect4Present(room),
+    hostId: hostId(room.id, "connect4"),
+    ...extra,
+  });
+}
+
+function connect4Broadcast(room, extra = {}, skip = null) {
+  const text = JSON.stringify({
+    ...room.snapshot(),
+    connected: connect4Present(room),
+    hostId: hostId(room.id, "connect4"),
+    ...extra,
+  });
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "connect4") continue;
+    client.send(text);
+  }
+}
+
+function c4Error(ws, message) {
+  safeSend(ws, { type: "c4_error", message });
+}
+
+function c4ResultNotice(room) {
+  if (room.draw) return "Papan penuh — seri!";
+  if (!room.winner) return "";
+  return room.winner.reason === "forfeit"
+    ? `${room.winner.name} menang karena lawan terputus.`
+    : `${room.winner.name} menang dengan empat sejajar!`;
+}
+
+function clearC4BotTimer(roomId) {
+  const timer = c4BotTimers.get(roomId);
+  if (timer) {
+    clearTimeout(timer);
+    c4BotTimers.delete(roomId);
+  }
+}
+
+function scheduleC4BotStep(roomId, delay = C4_BOT_DELAY_MS) {
+  clearC4BotTimer(roomId);
+  const timer = setTimeout(() => {
+    c4BotTimers.delete(roomId);
+    runC4BotStep(roomId);
+  }, delay);
+  c4BotTimers.set(roomId, timer);
+}
+
+function syncC4BotTimer(room) {
+  if (!room) return;
+  const current = room.currentPlayer();
+  const hasHumans = connectedPlayers(room.id, "connect4").length > 0;
+  if (room.phase !== "playing" || !current?.isBot || !hasHumans) {
+    clearC4BotTimer(room.id);
+    return;
+  }
+  if (c4BotTimers.has(room.id)) return;
+  scheduleC4BotStep(room.id);
+}
+
+function runC4BotStep(roomId) {
+  const room = c4Rooms.peek(roomId);
+  if (!room || room.phase !== "playing") return;
+  const bot = room.currentPlayer();
+  if (!bot || !bot.isBot) return;
+  if (connectedPlayers(room.id, "connect4").length === 0) return;
+
+  const column = chooseBotMove(bot.difficulty, room.board, bot.disc);
+  if (column == null) {
+    connect4Broadcast(room);
+    return;
+  }
+  const res = room.drop(bot.id, column);
+  if (!res.ok) {
+    connect4Broadcast(room);
+    return;
+  }
+  const notice = res.finished
+    ? c4ResultNotice(room)
+    : `${bot.name} menjatuhkan keping di kolom ${column + 1}.`;
+  connect4Broadcast(room, { notice });
+  syncC4BotTimer(room);
+}
+
+function handleConnect4Message(ws, msg) {
+  const room = c4Rooms.peek(ws.roomId);
+  if (!room) return;
+
+  if (msg.type === "c4_add_bot") {
+    if (room.phase !== "lobby") return c4Error(ws, "Bot hanya bisa diatur di lobby.");
+    if (!isHost(ws)) return c4Error(ws, "Hanya host yang bisa mengatur bot.");
+    if (!allowRate(ws, "c4_add_bot")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    const difficulty = String(msg.difficulty || C4_DEFAULT_BOT_DIFFICULTY);
+    if (!C4_DIFFICULTIES.includes(difficulty)) return c4Error(ws, "Kesulitan bot tidak dikenal.");
+    const res = room.setBot(difficulty);
+    if (!res.ok) return c4Error(ws, res.reason);
+    connect4Broadcast(room, { notice: `${res.bot.name} siap sebagai lawan bot.` });
+    return;
+  }
+
+  if (msg.type === "c4_remove_bot") {
+    if (room.phase !== "lobby") return c4Error(ws, "Bot hanya bisa dihapus di lobby.");
+    if (!isHost(ws)) return c4Error(ws, "Hanya host yang bisa menghapus bot.");
+    if (!allowRate(ws, "c4_remove_bot")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.removeBot();
+    if (!res.ok) return c4Error(ws, res.reason);
+    connect4Broadcast(room, { notice: "Bot dihapus dari room." });
+    return;
+  }
+
+  if (msg.type === "c4_start") {
+    if (room.phase !== "lobby") return c4Error(ws, "Game sudah berjalan.");
+    if (!isHost(ws)) return c4Error(ws, "Hanya host yang bisa memulai.");
+    if (!allowRate(ws, "c4_start")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.startGame(connect4RoundUsers(room));
+    if (!res.ok) return c4Error(ws, res.reason);
+    const first = room.currentPlayer();
+    connect4Broadcast(room, { notice: `Empat Sejajar dimulai! ${first?.name || "Pemain"} jalan pertama.` });
+    syncC4BotTimer(room);
+    return;
+  }
+
+  if (msg.type === "c4_drop") {
+    if (!allowRate(ws, "c4_drop")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.drop(ws.user.id, msg.column);
+    if (!res.ok) return c4Error(ws, res.reason);
+    const mover = room.players.get(ws.user.id);
+    const notice = res.finished
+      ? c4ResultNotice(room)
+      : `${mover?.name || "Pemain"} menjatuhkan keping di kolom ${res.column + 1}.`;
+    connect4Broadcast(room, { notice });
+    syncC4BotTimer(room);
+    return;
+  }
+
+  if (msg.type === "c4_again") {
+    if (room.phase !== "finished") return c4Error(ws, "Game belum selesai.");
+    if (!isHost(ws)) return c4Error(ws, "Hanya host yang bisa memulai ronde baru.");
+    if (!allowRate(ws, "c4_again")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.again(connect4RoundUsers(room));
+    if (!res.ok) return c4Error(ws, res.reason);
+    const first = room.currentPlayer();
+    connect4Broadcast(room, { notice: `Ronde baru dimulai! ${first?.name || "Pemain"} jalan pertama.` });
+    syncC4BotTimer(room);
+    return;
+  }
+
+  if (msg.type === "c4_lobby") {
+    if (room.phase === "lobby") return;
+    if (!isHost(ws)) return c4Error(ws, "Hanya host yang bisa kembali ke lobby.");
+    if (!allowRate(ws, "c4_lobby")) return c4Error(ws, "Terlalu cepat. Coba lagi.");
+    room.toLobby();
+    connect4Broadcast(room, { notice: "Kembali ke lobby Empat Sejajar." });
+    syncC4BotTimer(room);
+  }
+}
+
+function kataUsers(roomId) {
+  const connected = connectedPlayers(roomId, "kata");
+  const host = hostId(roomId, "kata");
+  return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
+}
+
+function sendKataState(ws, room, extra = {}) {
+  safeSend(ws, {
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "kata"),
+    hostId: hostId(room.id, "kata"),
+    ...extra,
+  });
+}
+
+function kataBroadcast(room, extra = {}, skip = null) {
+  const text = JSON.stringify({
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "kata"),
+    hostId: hostId(room.id, "kata"),
+    ...extra,
+  });
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "kata") continue;
+    client.send(text);
+  }
+}
+
+function kataError(ws, message) {
+  safeSend(ws, { type: "kata_error", message });
+}
+
+function kataRoundNotice(room) {
+  return `Ronde ${room.roundIndex + 1}/${room.rounds}: ${room.category} — ${room.clue}`;
+}
+
+function kataFinishNotice(room) {
+  if (!room.winner) return "Game Kata Rahasia selesai.";
+  if (room.winner.tied) {
+    return `Seri! ${room.winners.map((p) => p.name).join(", ")} — ${room.winner.score} poin.`;
+  }
+  return `${room.winner.name} menang Kata Rahasia dengan ${room.winner.score} poin!`;
+}
+
+function clearKataTimer(roomId) {
+  const timer = kataTimers.get(roomId);
+  if (timer) {
+    clearTimeout(timer);
+    kataTimers.delete(roomId);
+  }
+}
+
+function syncKataTimer(room) {
+  if (!room) return;
+  clearKataTimer(room.id);
+  if (room.phase !== "playing") return;
+  const deadline = room.stage === "guess"
+    ? room.roundDeadline
+    : room.stage === "reveal" ? room.revealUntil : null;
+  if (deadline == null) return;
+  const delay = Math.max(0, deadline - Date.now());
+  const timer = setTimeout(() => {
+    kataTimers.delete(room.id);
+    runKataTick(room.id);
+  }, delay);
+  kataTimers.set(room.id, timer);
+}
+
+function runKataTick(roomId) {
+  const room = kataRooms.peek(roomId);
+  if (!room || room.phase !== "playing") return;
+  const before = { stage: room.stage, roundIndex: room.roundIndex };
+  const changed = room.advance(Date.now());
+  if (changed) {
+    let notice = "";
+    if (room.phase === "finished") {
+      notice = kataFinishNotice(room);
+    } else if (room.stage === "reveal") {
+      notice = room.roundWinner
+        ? `${room.roundWinner.name} benar! Jawabannya ${room.answer}.`
+        : `Waktu habis! Jawabannya: ${room.answer}.`;
+    } else if (room.stage === "guess" && (before.stage === "reveal" || before.roundIndex !== room.roundIndex)) {
+      notice = kataRoundNotice(room);
+    }
+    kataBroadcast(room, { notice });
+  }
+  syncKataTimer(room);
+}
+
+function handleKataMessage(ws, msg) {
+  const room = kataRooms.peek(ws.roomId);
+  if (!room) return;
+
+  if (msg.type === "kata_start") {
+    if (room.phase !== "lobby") return kataError(ws, "Game sudah berjalan.");
+    if (!isHost(ws)) return kataError(ws, "Hanya host yang bisa memulai.");
+    if (!allowRate(ws, "kata_start")) return kataError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.startGame(kataUsers(room.id));
+    if (!res.ok) return kataError(ws, res.reason);
+    kataBroadcast(room, { notice: `Kata Rahasia dimulai! ${kataRoundNotice(room)}` });
+    syncKataTimer(room);
+    return;
+  }
+
+  if (msg.type === "kata_guess") {
+    if (!allowRate(ws, "kata_guess")) return kataError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.guess(ws.user.id, msg.guess);
+    if (!res.ok) {
+      if (res.expired) {
+        kataBroadcast(room, { notice: `Waktu habis! Jawabannya: ${room.answer}.` });
+        syncKataTimer(room);
+      }
+      return kataError(ws, res.reason);
+    }
+    if (res.correct) {
+      kataBroadcast(room, { notice: `${ws.user.name} benar! Jawabannya ${room.answer}. +${res.gained} poin.` });
+      syncKataTimer(room);
+    } else {
+      kataBroadcast(room, { notice: `${ws.user.name} menebak salah (${res.remaining} kesempatan tersisa).` });
+    }
+    return;
+  }
+
+  if (msg.type === "kata_again") {
+    if (room.phase !== "finished") return kataError(ws, "Game belum selesai.");
+    if (!isHost(ws)) return kataError(ws, "Hanya host yang bisa memulai game baru.");
+    if (!allowRate(ws, "kata_again")) return kataError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.again(kataUsers(room.id));
+    if (!res.ok) return kataError(ws, res.reason);
+    kataBroadcast(room, { notice: `Kata Rahasia baru dimulai! ${kataRoundNotice(room)}` });
+    syncKataTimer(room);
+  }
+}
+
 function broadcastPlayers(roomId) {
   const room = rooms.get(String(roomId || "local"));
   if (!room) return;
@@ -556,15 +884,16 @@ wss.on("connection", (ws) => {
     if (msg.type === "hello") {
       // Discord Activity instance groups players; local dev falls back to one room.
       const roomKey = cleanRoomKey(msg.room);
-      const game = msg.game === "yahtzee" ? "yahtzee" : "set";
+      const game = ["yahtzee", "connect4", "kata"].includes(msg.game) ? msg.game : "set";
       const sharedRoomId = roomKey;
       const oldRoomId = ws.roomId;
       const oldGame = clientGame(ws);
+      const oldUserId = ws.user?.id;
       ws.game = game;
       ws.roomId = roomKey;
       ws.sharedRoomId = sharedRoomId;
       let id = String(msg.user?.id || ws.user.id).slice(0, 64);
-      if (!id || id === BOT_ID) id = "user-" + Math.random().toString(36).slice(2, 8);
+      if (!id || id === BOT_ID || id === C4_BOT_ID) id = "user-" + Math.random().toString(36).slice(2, 8);
       const name = String(msg.user?.name || "Player").slice(0, 32);
       ws.user = { id, name };
       if (oldRoomId && (oldRoomId !== roomKey || oldGame !== game)) {
@@ -574,6 +903,20 @@ wss.on("connection", (ws) => {
             yahtzeeBroadcast(old);
             syncYzBotTimer(old);
           }
+        } else if (oldGame === "connect4") {
+          const old = c4Rooms.peek(oldRoomId);
+          if (old) {
+            const extra = {};
+            if (old.phase === "playing" && oldUserId) {
+              const fres = old.forfeit(oldUserId);
+              if (fres.ok) extra.notice = c4ResultNotice(old);
+            }
+            connect4Broadcast(old, extra);
+            syncC4BotTimer(old);
+          }
+        } else if (oldGame === "kata") {
+          const old = kataRooms.peek(oldRoomId);
+          if (old) kataBroadcast(old);
         } else broadcastPlayers(oldRoomId);
       }
 
@@ -591,6 +934,33 @@ wss.on("connection", (ws) => {
         return;
       }
 
+      if (game === "connect4") {
+        const c4Room = c4Rooms.get(roomKey);
+        const notice = c4Room.phase === "lobby"
+          ? "Pilih lawan, lalu host mulai Empat Sejajar."
+          : c4Room.phase === "playing"
+            ? "Game Empat Sejajar sedang berjalan."
+            : "Game selesai. Host bisa main lagi atau kembali ke lobby.";
+        sendConnect4State(ws, c4Room, { notice });
+        connect4Broadcast(c4Room, { notice: `${name} bergabung.` }, ws);
+        syncC4BotTimer(c4Room);
+        return;
+      }
+
+      if (game === "kata") {
+        const kRoom = kataRooms.get(roomKey);
+        kRoom.addPlayer(ws.user);
+        const notice = kRoom.phase === "lobby"
+          ? "Pilih pemain, lalu host mulai Kata Rahasia."
+          : kRoom.phase === "playing"
+            ? "Kata Rahasia sedang berjalan. Kamu ikut dengan skor 0."
+            : "Game selesai. Host bisa memulai game baru.";
+        sendKataState(ws, kRoom, { notice });
+        kataBroadcast(kRoom, { notice: `${name} bergabung.` }, ws);
+        syncKataTimer(kRoom);
+        return;
+      }
+
       const room = rooms.get(roomKey);
       room.upsertPlayer(ws.user);
       const notice = room.phase === "lobby"
@@ -603,6 +973,14 @@ wss.on("connection", (ws) => {
 
     if (clientGame(ws) === "yahtzee") {
       handleYahtzeeMessage(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "connect4") {
+      handleConnect4Message(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "kata") {
+      handleKataMessage(ws, msg);
       return;
     }
 
@@ -761,6 +1139,24 @@ wss.on("connection", (ws) => {
       }
       yahtzeeBroadcast(room, extra);
       syncYzBotTimer(room);
+      return;
+    }
+    if (clientGame(ws) === "connect4") {
+      const room = c4Rooms.peek(ws.roomId);
+      if (!room) return;
+      const extra = {};
+      if (room.phase === "playing") {
+        const res = room.forfeit(ws.user.id);
+        if (res.ok) extra.notice = c4ResultNotice(room);
+      }
+      connect4Broadcast(room, extra);
+      syncC4BotTimer(room);
+      return;
+    }
+    if (clientGame(ws) === "kata") {
+      const room = kataRooms.peek(ws.roomId);
+      if (!room) return;
+      kataBroadcast(room);
       return;
     }
     broadcastPlayers(ws.roomId);

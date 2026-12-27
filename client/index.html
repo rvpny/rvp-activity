@@ -83,6 +83,42 @@
               </ul>
               <button id="pick-yahtzee" class="btn" type="button">Main Yahtzee</button>
             </article>
+
+            <article class="game-card game-connect4">
+              <div class="game-art c4-art" aria-hidden="true">
+                <span class="art-disc d1"></span>
+                <span class="art-disc d2"></span>
+                <span class="art-disc d1"></span>
+                <span class="art-disc d2"></span>
+              </div>
+              <p class="game-tag">Turn-based · Duel 7×6</p>
+              <h3>Empat Sejajar</h3>
+              <p class="game-desc">Jatuhkan keping bergantian di papan 7×6. Susun empat sejajar horizontal, vertikal, atau diagonal sebelum lawan.</p>
+              <ul class="game-points">
+                <li>2 pemain atau lawan bot</li>
+                <li>Bot 3 tingkat: Mudah, Sedang, Sulit</li>
+                <li>Seri dan pemenang dicek server</li>
+              </ul>
+              <button id="pick-connect4" class="btn" type="button">Main Empat Sejajar</button>
+            </article>
+
+            <article class="game-card game-kata">
+              <div class="game-art kata-art" aria-hidden="true">
+                <span class="art-tile t1">K</span>
+                <span class="art-tile t2">A</span>
+                <span class="art-tile t3">T</span>
+                <span class="art-tile t4">?</span>
+              </div>
+              <p class="game-tag">Party · Tebak kata</p>
+              <h3>Kata Rahasia</h3>
+              <p class="game-desc">Tebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf. Semua pemain di room menebak bersamaan.</p>
+              <ul class="game-points">
+                <li>5 ronde, 60 detik per ronde</li>
+                <li>Banyak pemain dalam satu room</li>
+                <li>Benar +10, maks 3 salah per ronde</li>
+              </ul>
+              <button id="pick-kata" class="btn" type="button">Main Kata Rahasia</button>
+            </article>
           </div>
 
           <p class="home-foot">Room mengikuti Activity instance. Ganti game kapan pun lewat tombol <strong>← Home</strong>, atau buka lagi game yang sama untuk lanjut.</p>
@@ -285,6 +321,159 @@
                   </table>
                 </div>
                 <p class="help yz-card-note">Klik angka + di kolommu untuk mengisi kategori. Geser tabel kalau pemain banyak.</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section id="connect4-view" hidden aria-labelledby="c4-title">
+          <section id="c4-lobby" class="yz-lobby panel">
+            <div class="lobby-hero">
+              <div>
+                <p class="kicker">Meja keping</p>
+                <h2 id="c4-title">Empat Sejajar</h2>
+                <p class="lobby-desc">Jatuhkan keping bergantian di papan 7×6. Siapa yang lebih dulu menyusun empat sejajar — horizontal, vertikal, atau diagonal — menang.</p>
+              </div>
+              <div class="lobby-rules" aria-label="Aturan singkat">
+                <span>Papan 7×6</span>
+                <span>Empat sejajar</span>
+                <span>2 pemain atau bot</span>
+              </div>
+            </div>
+
+            <div class="lobby-grid yz-lobby-grid">
+              <div class="lobby-card">
+                <h2>Pemain di room</h2>
+                <ul id="c4-lobby-players" class="players"></ul>
+              </div>
+              <div class="lobby-card yz-lobby-info">
+                <h2>Lawan Bot</h2>
+                <p class="help">Kamu jalan pertama melawan bot. Pilih kesulitan lalu tambahkan; bot hanya bisa diatur di lobby.</p>
+                <div class="yz-bot-row">
+                  <label class="mode-wrap" for="c4-bot-difficulty">
+                    <span>Kesulitan</span>
+                    <select id="c4-bot-difficulty" class="mode-select" aria-label="Kesulitan bot Empat Sejajar">
+                      <option value="easy">Mudah</option>
+                      <option value="medium" selected>Sedang</option>
+                      <option value="hard">Sulit</option>
+                    </select>
+                  </label>
+                  <button id="c4-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                </div>
+                <button id="c4-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
+                <p id="c4-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
+                <button id="c4-start" class="btn" type="button" disabled>Mulai Empat Sejajar</button>
+                <p id="c4-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="c4-game" hidden>
+            <div class="c4-wrap">
+              <div id="c4-result" class="yz-result c4-result" hidden>
+                <p class="yz-result-kicker">Game selesai</p>
+                <h2 id="c4-result-title">Pemenang!</h2>
+                <p id="c4-result-sub" class="yz-result-sub"></p>
+                <div class="yz-result-actions">
+                  <button id="c4-again" class="btn" type="button" hidden>Main lagi</button>
+                  <button id="c4-to-lobby" class="btn ghost" type="button" hidden>Kembali ke Lobby</button>
+                </div>
+                <p id="c4-wait" class="help c4-wait" hidden>Menunggu host memulai ronde baru atau kembali ke lobby...</p>
+              </div>
+
+              <div class="yz-table c4-table">
+                <div class="yz-turn-row">
+                  <div>
+                    <p class="yz-turn-label">Giliran</p>
+                    <h2 id="c4-turn-name">–</h2>
+                  </div>
+                  <span id="c4-turn-badge" class="mode-badge">Menunggu</span>
+                </div>
+                <ul id="c4-players" class="c4-players" aria-label="Pemain Empat Sejajar"></ul>
+                <div id="c4-board" class="c4-board" role="group" aria-label="Papan Empat Sejajar: pilih kolom untuk menjatuhkan keping"></div>
+                <p id="c4-hint" class="help yz-hint c4-hint">Menunggu pemain...</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section id="kata-view" hidden aria-labelledby="kata-title">
+          <section id="kata-lobby" class="yz-lobby panel">
+            <div class="lobby-hero">
+              <div>
+                <p class="kicker">Meja kata</p>
+                <h2 id="kata-title">Kata Rahasia</h2>
+                <p class="lobby-desc">Tebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf. Semua pemain di room menebak bersamaan; yang benar lebih dulu mendapat poin.</p>
+              </div>
+              <div class="lobby-rules" aria-label="Aturan singkat">
+                <span>5 ronde</span>
+                <span>60 detik per ronde</span>
+                <span>Benar +10</span>
+              </div>
+            </div>
+
+            <div class="lobby-grid yz-lobby-grid">
+              <div class="lobby-card">
+                <h2>Pemain di room</h2>
+                <ul id="kata-lobby-players" class="players"></ul>
+              </div>
+              <div class="lobby-card yz-lobby-info">
+                <h2>Siap menebak?</h2>
+                <p class="help">Tiap ronde satu kata rahasia: huruf pertama terbuka, sisanya tersembunyi. Maksimal 3 tebakan salah per ronde, kesempatan direset tiap ronde.</p>
+                <button id="kata-start" class="btn" type="button" disabled>Mulai Kata Rahasia</button>
+                <p id="kata-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="kata-game" hidden>
+            <div class="yz-layout">
+              <div class="yz-main">
+                <div id="kata-result" class="yz-result kata-result" hidden>
+                  <p class="yz-result-kicker">Game selesai</p>
+                  <h2 id="kata-result-title">Pemenang!</h2>
+                  <p id="kata-result-sub" class="yz-result-sub"></p>
+                  <div class="yz-result-actions">
+                    <button id="kata-again" class="btn" type="button" hidden>Main lagi</button>
+                  </div>
+                  <p id="kata-wait" class="help c4-wait" hidden>Menunggu host memulai game baru...</p>
+                </div>
+
+                <div class="yz-table kata-table">
+                  <div class="yz-turn-row">
+                    <div>
+                      <p class="yz-turn-label">Ronde <span id="kata-round">1</span> / <span id="kata-rounds">5</span></p>
+                      <h2 id="kata-category">Kategori</h2>
+                    </div>
+                    <span id="kata-timer" class="mode-badge" aria-hidden="true">60s</span>
+                  </div>
+                  <div class="kata-timer-track" aria-hidden="true"><span id="kata-timer-bar" class="kata-timer-bar"></span></div>
+                  <p id="kata-clue" class="kata-clue"></p>
+                  <div id="kata-pattern" class="kata-pattern" aria-label="Pola huruf kata rahasia"></div>
+                  <div id="kata-reveal" class="kata-reveal" hidden>
+                    <p class="kata-reveal-label">Jawaban</p>
+                    <p id="kata-reveal-answer" class="kata-reveal-answer"></p>
+                    <p id="kata-reveal-note" class="kata-reveal-note"></p>
+                  </div>
+                  <form id="kata-form" class="kata-form" autocomplete="off">
+                    <label class="sr-only" for="kata-input">Tebakan kata</label>
+                    <input id="kata-input" class="kata-input" type="text" name="guess" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Ketik tebakan..." disabled />
+                    <button id="kata-submit" class="btn" type="submit" disabled>Tebak</button>
+                  </form>
+                  <p id="kata-feedback" class="kata-feedback" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div class="panel yz-card-wrap">
+                <div class="yz-card-head">
+                  <div>
+                    <p class="kicker">Skor</p>
+                    <h2>Klasemen</h2>
+                  </div>
+                  <span id="kata-players-count" class="mode-badge">0 pemain</span>
+                </div>
+                <ol id="kata-standings" class="kata-standings"></ol>
+                <p class="help yz-card-note">Jawaban benar +10 poin. Maks 3 tebakan salah per ronde; kesempatan direset tiap ronde.</p>
               </div>
             </div>
           </section>

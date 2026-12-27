@@ -1,10 +1,10 @@
 # RVP Game Hub — Discord Activity
 
-Multi-game Discord Activity hub: choose between shared-board **SET** and turn-based **Yahtzee** versus. Server is authoritative.
+Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Empat Sejajar** (connect-four duel), and **Kata Rahasia** (word-guess party). Server is authoritative.
 
 ## Home / game chooser
-- On launch, pick SET or Yahtzee; each game has its own screen and WS room state
-- Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room
+- On launch, pick SET, Yahtzee, Empat Sejajar, or Kata Rahasia; each game has its own screen and WS room state
+- Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room (leaving an active Empat Sejajar seat forfeits)
 - Brand/HUD and page title follow the selected game
 
 ## SET
@@ -30,6 +30,20 @@ Multi-game Discord Activity hub: choose between shared-board **SET** and turn-ba
 - **Disconnects**: if the player whose turn it is drops, the turn passes to the next connected player; late joiners get a fresh card
 - **Result**: overlay shows winner (or tie), duration, final standings; host can start **Main lagi** with connected players and the bot
 - Yahtzee state lives in server memory only (not persisted to SQLite); rooms are pruned LRU
+
+## Empat Sejajar
+- **7×6 board, 2 players**: host takes the first seat (disc 1) and moves first; a second human joins the second seat, or host can add **one bot** in the lobby. Extra players are spectators.
+- **Bot opponent**: host adds/replaces/removes one bot at **Mudah / Sedang / Sulit** in the lobby only (easy = random column, medium = instant win/block + center, hard = minimax alpha-beta). Bot moves run server-side paced by `C4_BOT_DELAY_MS` (default 600ms, clamped 0-5000) and stay across **Main lagi**.
+- **Rules**: players alternate dropping a disc into a non-full column; first to four in a row (horizontal, vertical, diagonals) wins, full board is a draw. Server validates turn order, column bounds, and full columns.
+- **Disconnects / leaving**: a seated player who disconnects or switches game mid-match forfeits; opponent wins.
+- **Result**: overlay shows winner/draw and duration; host can start **Main lagi** (bot kept) or **Kembali ke Lobby**. State lives in server memory only (rooms pruned LRU).
+
+## Kata Rahasia
+- **Party word guess**: everyone connected when the host starts plays together (1+ players; also works solo for practice); late joiners enter mid-game at 0 points.
+- **Rounds**: `KATA_ROUNDS` rounds (default 5), each with a hidden Indonesian word shown only as category, clue, and first-letter pattern (`K _ _ _`). Round timer `KATA_ROUND_MS` (default 60s), answer reveal `KATA_REVEAL_MS` (default 3.5s) before the next round starts automatically.
+- **Scoring**: first correct guess reveals the answer and earns **+10** for that player; each player gets max **3 wrong guesses per round**, reset each round. Timeout reveals the answer with no points.
+- **Result**: highest total wins, ties supported; host can start **Main lagi** (scores reset, connected players rejoin). State lives in server memory only (rooms pruned LRU); the secret answer is never sent while guessing.
+- **Word pack**: 100+ Indonesian words/categories/clues in `server/src/game/kata-words.js`; override with `KATA_WORDS_JSON` (JSON array of `{word, category, clue}` or plain words) for tests/custom packs.
 
 ## Run (local dev, PC + cloudflared)
 
@@ -97,7 +111,7 @@ node --test client/test/*.test.js
 
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.
-- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET and Yahtzee on the same key are isolated.
-- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee is in-memory only and resets on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` per action (default 500ms, clamped 0-5000, mainly for tests).
+- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET, Yahtzee, Empat Sejajar, and Kata Rahasia share the key but are isolated by game.
+- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee, Empat Sejajar, and Kata Rahasia are in-memory only and reset on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` (Yahtzee, default 500ms) and `C4_BOT_DELAY_MS` (Empat Sejajar, default 600ms), clamped 0-5000, mainly for tests. Kata uses `KATA_ROUNDS`, `KATA_ROUND_MS`, `KATA_REVEAL_MS`, and `KATA_WORDS_JSON`.
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
 - Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.

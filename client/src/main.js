@@ -3,15 +3,21 @@ import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
 import { YahtzeeView } from "./yahtzee.js";
+import { Connect4View } from "./connect4.js";
+import { KataView } from "./kata.js";
 
 const statusEl = document.getElementById("status");
 const homeEl = document.getElementById("home");
 const setViewEl = document.getElementById("set-view");
 const yahtzeeViewEl = document.getElementById("yahtzee-view");
+const connect4ViewEl = document.getElementById("connect4-view");
+const kataViewEl = document.getElementById("kata-view");
 const setHudEl = document.getElementById("set-hud");
 const homeBtn = document.getElementById("home-btn");
 const pickSetBtn = document.getElementById("pick-set");
 const pickYahtzeeBtn = document.getElementById("pick-yahtzee");
+const pickConnect4Btn = document.getElementById("pick-connect4");
+const pickKataBtn = document.getElementById("pick-kata");
 const brandEyebrow = document.getElementById("brand-eyebrow");
 const brandBadge = document.getElementById("brand-badge");
 const playersEl = document.getElementById("players");
@@ -86,15 +92,31 @@ let hintUsedToday = false;
 let isSoloRoom = false;
 let leaveArmed = false;
 let leaveTimer = null;
-let currentGame = null; // "set" | "yahtzee" | null (home)
+let currentGame = null; // "set" | "yahtzee" | "connect4" | "kata" | null (home)
 let reconnectTimer = null;
 
 function sendYz(msg) {
   return currentGame === "yahtzee" && send(msg);
 }
+function sendC4(msg) {
+  return currentGame === "connect4" && send(msg);
+}
+function sendKata(msg) {
+  return currentGame === "kata" && send(msg);
+}
 
 const yzView = new YahtzeeView({
   send: sendYz,
+  getMe: () => auth.user.id,
+  onCelebrate: burstConfetti,
+});
+const c4View = new Connect4View({
+  send: sendC4,
+  getMe: () => auth.user.id,
+  onCelebrate: burstConfetti,
+});
+const kataView = new KataView({
+  send: sendKata,
   getMe: () => auth.user.id,
   onCelebrate: burstConfetti,
 });
@@ -391,6 +413,8 @@ function setChrome(game) {
   homeEl.hidden = game !== null;
   setViewEl.hidden = game !== "set";
   yahtzeeViewEl.hidden = game !== "yahtzee";
+  connect4ViewEl.hidden = game !== "connect4";
+  kataViewEl.hidden = game !== "kata";
   setHudEl.hidden = game !== "set";
   homeBtn.hidden = game === null;
   if (game === "set") {
@@ -401,6 +425,14 @@ function setChrome(game) {
     brandEyebrow.textContent = "Discord Activity · Versus Dadu";
     brandBadge.textContent = "YAHTZEE";
     document.title = "RVP · Yahtzee";
+  } else if (game === "connect4") {
+    brandEyebrow.textContent = "Discord Activity · Versus Keping";
+    brandBadge.textContent = "SEJAJAR";
+    document.title = "RVP · Empat Sejajar";
+  } else if (game === "kata") {
+    brandEyebrow.textContent = "Discord Activity · Tebak Kata";
+    brandBadge.textContent = "KATA";
+    document.title = "RVP · Kata Rahasia";
   } else {
     brandEyebrow.textContent = "Discord Activity · Game Hub";
     brandBadge.textContent = "GAMES";
@@ -421,22 +453,34 @@ function disconnectSocket() {
 }
 
 function openGame(game) {
-  if (game !== "set" && game !== "yahtzee") return;
+  if (!["set", "yahtzee", "connect4", "kata"].includes(game)) return;
   disconnectSocket();
   currentGame = game;
   if (game === "set") {
     yzView.resetView();
+    c4View.resetView();
+    kataView.resetView();
     closeResult();
     board.clearSelection();
     board.setState({ version: -1, board: [] });
     setView("lobby");
     setChrome("set");
     setStatus("Menghubungkan ke SET...", "info");
-  } else {
+  } else if (game === "yahtzee") {
     if (phase === "playing") { closeResult(); setView("lobby"); }
     yzView.resetView();
     setChrome("yahtzee");
     setStatus("Menghubungkan ke Yahtzee...", "info");
+  } else if (game === "connect4") {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    c4View.resetView();
+    setChrome("connect4");
+    setStatus("Menghubungkan ke Empat Sejajar...", "info");
+  } else {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    kataView.resetView();
+    setChrome("kata");
+    setStatus("Menghubungkan ke Kata Rahasia...", "info");
   }
   connect();
 }
@@ -448,6 +492,8 @@ function goHome() {
   if (phase === "playing") setView("lobby");
   board.clearSelection();
   yzView.resetView();
+  c4View.resetView();
+  kataView.resetView();
   setChrome(null);
   setStatus("Pilih game untuk mulai.", "info");
 }
@@ -526,6 +572,8 @@ for (const btn of reactionBtns) {
 }
 pickSetBtn.addEventListener("click", () => openGame("set"));
 pickYahtzeeBtn.addEventListener("click", () => openGame("yahtzee"));
+pickConnect4Btn.addEventListener("click", () => openGame("connect4"));
+pickKataBtn.addEventListener("click", () => openGame("kata"));
 homeBtn.addEventListener("click", goHome);
 modeSelect.addEventListener("change", () => syncModeInfo(modeSelect.value));
 
@@ -585,7 +633,9 @@ function connect() {
       user: { id: auth.user.id, name: auth.user.username || auth.user.global_name || "Player" },
     });
     if (currentGame === "set") setStatus("Tersambung. Pilih Solo atau Multiplayer.", "good");
-    else setStatus("Tersambung ke room Yahtzee.", "good");
+    else if (currentGame === "yahtzee") setStatus("Tersambung ke room Yahtzee.", "good");
+    else if (currentGame === "connect4") setStatus("Tersambung ke room Empat Sejajar.", "good");
+    else setStatus("Tersambung ke room Kata Rahasia.", "good");
   });
   socket.addEventListener("close", () => {
     if (ws !== socket) return;
@@ -611,6 +661,28 @@ function handle(msg) {
     if (msg.game === "yahtzee") {
       if (msg.notice) setStatus(msg.notice, "info");
       yzView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "connect4") {
+    if (msg.type === "c4_error") {
+      setStatus(msg.message || "Aksi gagal.", "bad");
+      return;
+    }
+    if (msg.game === "connect4") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      c4View.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "kata") {
+    if (msg.type === "kata_error") {
+      setStatus(msg.message || "Aksi gagal.", "bad");
+      return;
+    }
+    if (msg.game === "kata") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      kataView.handle(msg);
     }
     return;
   }
@@ -786,6 +858,8 @@ async function start() {
   currentGame = null;
   setChrome(null);
   yzView.resetView();
+  c4View.resetView();
+  kataView.resetView();
   setStatus(message, tone);
 }
 
