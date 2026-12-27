@@ -1,5 +1,23 @@
 import { isSet, hasSet, dealRound, refill, normalizeMode, MODES } from "./deck.js";
 
+function emptyRoundStats() {
+  return { fastestMs: null, fastestName: null, bestStreak: 0, bestStreakName: null };
+}
+
+function cleanRoundStats(raw) {
+  const stats = emptyRoundStats();
+  if (!raw || typeof raw !== "object") return stats;
+  if (Number.isFinite(raw.fastestMs) && raw.fastestMs >= 0) {
+    stats.fastestMs = Math.round(raw.fastestMs);
+    stats.fastestName = String(raw.fastestName || "Player").slice(0, 32);
+  }
+  if (Number.isFinite(raw.bestStreak) && raw.bestStreak > 0) {
+    stats.bestStreak = Math.round(raw.bestStreak);
+    stats.bestStreakName = String(raw.bestStreakName || "Player").slice(0, 32);
+  }
+  return stats;
+}
+
 function isCard(value) {
   return value && Number.isInteger(value.id) && Number.isInteger(value.count)
     && typeof value.shape === "string" && typeof value.color === "string" && typeof value.fill === "string";
@@ -24,6 +42,9 @@ export class Room {
     this.players = new Map(); // id -> {id,name,points,streak,bestMs}
     this.winner = null;
     this.history = []; // last few round winners; in-memory only
+    this.roundStartedAt = null;
+    this.roundDurationMs = null;
+    this.roundStats = emptyRoundStats();
   }
 
   toLobby() {
@@ -32,6 +53,9 @@ export class Room {
     this.deck = [];
     this.winner = null;
     this.history = [];
+    this.roundStartedAt = null;
+    this.roundDurationMs = null;
+    this.roundStats = emptyRoundStats();
     this.version += 1;
   }
 
@@ -53,6 +77,9 @@ export class Room {
     this.deck = dealt.deck;
     this.version += 1;
     this.boardSince = Date.now();
+    this.roundStartedAt = Date.now();
+    this.roundDurationMs = null;
+    this.roundStats = emptyRoundStats();
     this.winner = null;
     for (const p of this.players.values()) {
       p.points = 0;
@@ -93,6 +120,12 @@ export class Room {
       winner: this.winner,
       solo: this.solo,
       history: this.history,
+      roundStats: this.winner && this.roundStartedAt
+        ? {
+            ...this.roundStats,
+            durationMs: this.roundDurationMs ?? Math.max(0, Date.now() - this.roundStartedAt),
+          }
+        : null,
       players: [...this.players.values()]
         .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
         .slice(0, 10)
@@ -109,6 +142,9 @@ export class Room {
       deck: this.deck,
       winner: this.winner,
       boardSince: this.boardSince,
+      roundStartedAt: this.roundStartedAt,
+      roundDurationMs: this.roundDurationMs,
+      roundStats: this.roundStats,
       solo: this.solo,
       players: [...this.players.entries()].map(([id, p]) => ({ id, ...p })),
     };
@@ -127,18 +163,27 @@ export class Room {
       ids.add(c.id);
     }
     const expected = mode === "easy" ? 27 : 81;
-    if (ids.size !== expected) return false;
+    // Each correct claim permanently removes 3 cards, so a live round can hold
+    // fewer than a full deck; counts still stay a multiple of 3.
+    if (ids.size > expected || ids.size % 3 !== 0) return false;
+    if (phase === "playing" && board.length === 0) return false;
     this.phase = phase;
     this.mode = mode;
     if (typeof state.solo === "boolean") this.solo = state.solo;
     this.version = Number.isInteger(state.version) && state.version >= 0 ? state.version : 0;
     this.board = board;
     this.deck = deck;
-    // Restart timer after restore so downtime doesn't count as solve time.
-    this.boardSince = Date.now();
+    this.roundStats = cleanRoundStats(state.roundStats);
     this.winner = state.winner && typeof state.winner === "object"
       ? { id: String(state.winner.id || ""), name: String(state.winner.name || "Player").slice(0, 32), points: Number(state.winner.points) || 0 }
       : null;
+    this.roundDurationMs = this.winner
+      ? (Number.isFinite(state.roundDurationMs) && state.roundDurationMs >= 0 ? Math.round(state.roundDurationMs) : 0)
+      : null;
+    // Active (unfinished) rounds restart their clock after restore so downtime
+    // doesn't count as solve time; finished rounds keep their stored duration.
+    this.boardSince = Date.now();
+    this.roundStartedAt = phase === "playing" ? Date.now() : null;
     // Restore player streak/bestMs from persisted state
     if (Array.isArray(state.players)) {
       for (const p of state.players) {
@@ -154,6 +199,9 @@ export class Room {
       this.board = [];
       this.deck = [];
       this.winner = null;
+      this.roundStartedAt = null;
+      this.roundDurationMs = null;
+      this.roundStats = emptyRoundStats();
       this.version = 0;
     }
     return true;
@@ -189,10 +237,19 @@ export class Room {
     player.points += 1;
     player.streak = (player.streak || 0) + 1;
     player.bestMs = player.bestMs == null ? ms : Math.min(player.bestMs, ms);
+    if (this.roundStats.fastestMs == null || ms < this.roundStats.fastestMs) {
+      this.roundStats.fastestMs = ms;
+      this.roundStats.fastestName = player.name;
+    }
+    if (player.streak > this.roundStats.bestStreak) {
+      this.roundStats.bestStreak = player.streak;
+      this.roundStats.bestStreakName = player.name;
+    }
 
     if (player.points >= this.target) {
       // Round over: keep the board as it is so everyone can see the last claim.
       this.winner = { id: player.id, name: player.name, points: player.points };
+      this.roundDurationMs = this.roundStartedAt != null ? Math.max(0, now - this.roundStartedAt) : 0;
       this.history.unshift({ id: player.id, name: player.name, mode: this.mode, target: this.target, at: Date.now() });
       this.history.length = Math.min(this.history.length, 5);
       this.version += 1;

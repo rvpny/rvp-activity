@@ -12,6 +12,8 @@ Shared-board SET for Discord Activities (iframe). Server is authoritative.
 - players joining an active multiplayer match join in progress without resetting it
 - each correct set reports its time in seconds; a streak counts consecutive correct sets (a wrong pick resets it)
 - **Hint**: server reveals a valid SET to you only — **1 hint per calendar day per player** (server local time, kept in SQLite)
+- **Result showcase**: when a round ends, an overlay shows the winner, round duration, fastest SET, longest streak, and final standings; host can pick the next mode and **Main lagi**
+- **Quick reactions**: preset emoji reactions float for everyone in the room during an active round (server-validated, rate-limited, not persisted)
 - scores stored in local SQLite (`server/data/set.db`) and reloaded after a server restart
 
 ## Run (local dev, PC + cloudflared)

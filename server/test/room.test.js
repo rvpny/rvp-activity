@@ -317,3 +317,42 @@ test("score survives a real server restart (SQLite round trip)", async () => {
   db2.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test("winning snapshot includes round stats and they reset per round", async () => {
+  process.env.SET_TARGET = "2";
+  try {
+    const room = new Room("stats-round");
+    start(room, "hard");
+    const firstBase = room.boardSince;
+    const set1 = hasSet(room.board);
+    room.claim(user, room.version, set1.map((c) => c.id), firstBase + 4000);
+    assert.equal(room.snapshot().roundStats, null, "stats only shown when the round is finished");
+
+    const secondBase = room.boardSince;
+    const set2 = hasSet(room.board);
+    const win = room.claim(user, room.version, set2.map((c) => c.id), secondBase + 1500);
+    assert.equal(win.won, true);
+
+    const stats = room.snapshot().roundStats;
+    assert.equal(stats.fastestMs, 1500);
+    assert.equal(stats.fastestName, "Tester");
+    assert.equal(stats.bestStreak, 2);
+    assert.equal(stats.bestStreakName, "Tester");
+    assert.ok(Number.isFinite(stats.durationMs) && stats.durationMs >= 0);
+
+    const saved = room.persistable();
+    assert.equal(saved.roundStats.fastestMs, 1500);
+    assert.ok(Number.isFinite(saved.roundDurationMs));
+    const restored = new Room("stats-round");
+    assert.equal(restored.restore(saved), true);
+    assert.equal(restored.snapshot().roundStats.fastestMs, 1500);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(restored.snapshot().roundStats.durationMs, saved.roundDurationMs, "finished round keeps duration after restore");
+
+    const next = room.resetGame("medium");
+    assert.equal(next.roundStats, null);
+    assert.equal(room.roundStats.fastestMs, null);
+  } finally {
+    delete process.env.SET_TARGET;
+  }
+});

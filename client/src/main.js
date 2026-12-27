@@ -30,6 +30,33 @@ const leaderboardEl = document.getElementById("leaderboard");
 const historyEl = document.getElementById("history");
 const historyWrap = document.getElementById("history-wrap");
 const lbModeBtns = [...document.querySelectorAll(".lb-mode")];
+const modeBadge = document.getElementById("mode-badge");
+const modeBlurb = document.getElementById("mode-blurb");
+const reactionBar = document.getElementById("reaction-bar");
+const reactionBtns = [...document.querySelectorAll(".reaction-btn")];
+const reactionLayer = document.getElementById("reactions-layer");
+const reactionLive = document.getElementById("reaction-live");
+const resultEl = document.getElementById("result");
+const resultCard = resultEl.querySelector(".result-card");
+const resultKicker = document.getElementById("result-kicker");
+const resultTitle = document.getElementById("result-title");
+const resultSubtitle = document.getElementById("result-subtitle");
+const resultDuration = document.getElementById("result-duration");
+const resultFastest = document.getElementById("result-fastest");
+const resultFastestBy = document.getElementById("result-fastest-by");
+const resultStreak = document.getElementById("result-streak");
+const resultStreakBy = document.getElementById("result-streak-by");
+const resultStandings = document.getElementById("result-standings");
+const resultActions = document.getElementById("result-actions");
+const resultWait = document.getElementById("result-wait");
+const leaveBtn = document.getElementById("leave");
+const baseActions = leaveBtn.parentElement;
+const MODE_INFO = {
+  easy: { label: "Mudah", blurb: "27 kartu (jumlah 1 saja) · target 7 set" },
+  medium: { label: "Sedang", blurb: "81 kartu lengkap · target 10 set" },
+  hard: { label: "Sulit", blurb: "81 kartu lengkap · target 15 set" },
+};
+let resultOpen = false;
 let leaderboardMode = "medium";
 
 const params = new URLSearchParams(location.search);
@@ -49,7 +76,6 @@ let hintUsedToday = false;
 let isSoloRoom = false;
 let leaveArmed = false;
 let leaveTimer = null;
-const leaveBtn = document.getElementById("leave");
 
 function setScore(points) {
   myScore = Number(points) || 0;
@@ -216,7 +242,99 @@ function updateHostControls() {
   multiplayerBtn.disabled = !host;
   reshuffleBtn.disabled = !host;
   againBtn.disabled = !host;
+  againModeSelect.disabled = !host;
+  resultWait.hidden = host || !resultOpen;
   leaveBtn.hidden = !(phase === "playing" && isSoloRoom);
+}
+
+function syncModeInfo(mode) {
+  const info = MODE_INFO[mode] || MODE_INFO.medium;
+  modeBadge.textContent = info.label;
+  modeBlurb.textContent = info.blurb;
+}
+
+function formatDuration(ms) {
+  const total = Math.max(0, Number(ms) || 0);
+  if (total < 60000) return `${(total / 1000).toFixed(1)}s`;
+  const mins = Math.floor(total / 60000);
+  const secs = Math.round((total % 60000) / 1000);
+  return `${mins}m ${secs}s`;
+}
+
+function openResult(msg) {
+  const wasOpen = resultOpen;
+  resultOpen = true;
+  const winner = msg.winner;
+  const won = winner && winner.id === auth.user.id;
+  const modeInfo = MODE_INFO[msg.mode] || { label: msg.mode };
+
+  resultKicker.textContent = won ? "Selamat!" : "Ronde selesai";
+  resultTitle.textContent = won ? "Kamu menang! 🎉" : `${winner?.name || "Pemain"} menang`;
+  resultSubtitle.textContent = `Mode ${modeInfo.label} · pertama mencapai ${msg.target} set.`;
+
+  const stats = msg.roundStats || {};
+  resultDuration.textContent = stats.durationMs != null ? formatDuration(stats.durationMs) : "–";
+  resultFastest.textContent = stats.fastestMs != null ? `${(stats.fastestMs / 1000).toFixed(1)}s` : "–";
+  resultFastestBy.textContent = stats.fastestName || "";
+  resultStreak.textContent = stats.bestStreak ? `x${stats.bestStreak}` : "–";
+  resultStreakBy.textContent = stats.bestStreakName || "";
+
+  resultStandings.innerHTML = "";
+  for (const [index, p] of (msg.players || []).entries()) {
+    const li = document.createElement("li");
+    const rank = document.createElement("span");
+    rank.className = "rank";
+    rank.textContent = `${index + 1}.`;
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = p.name + (p.id === auth.user.id ? " (you)" : "") + (p.id === hostId ? " (host)" : "");
+    const right = document.createElement("span");
+    right.className = "right";
+    if (p.streak >= 2) {
+      const streak = document.createElement("span");
+      streak.className = "streak";
+      streak.textContent = `x${p.streak}`;
+      right.append(streak);
+    }
+    const pts = document.createElement("span");
+    pts.className = "pts";
+    pts.textContent = String(p.points);
+    right.append(pts);
+    li.append(rank, name, right);
+    resultStandings.appendChild(li);
+  }
+
+  resultEl.hidden = false;
+  resultActions.append(leaveBtn);
+  updateHostControls();
+
+  if (!wasOpen) {
+    if (isHost()) againBtn.focus();
+    else resultCard.focus();
+  }
+}
+
+function closeResult() {
+  if (!resultOpen) return;
+  resultOpen = false;
+  resultEl.hidden = true;
+  resultWait.hidden = true;
+  if (leaveBtn.parentElement !== baseActions) baseActions.append(leaveBtn);
+}
+
+function spawnReaction(emoji, name, own) {
+  const el = document.createElement("span");
+  el.className = "reaction-float";
+  el.style.left = `${12 + Math.random() * 70}%`;
+  el.textContent = emoji;
+  if (!own && name) {
+    const label = document.createElement("small");
+    label.textContent = name;
+    el.append(label);
+  }
+  reactionLayer.appendChild(el);
+  setTimeout(() => el.remove(), 1700);
+  reactionLive.textContent = `${name || "Pemain"}: ${emoji}`;
 }
 
 function syncHintButton() {
@@ -258,6 +376,8 @@ function setView(value) {
     reshuffleBtn.hidden = true;
     againModeWrap.hidden = true;
     leaveBtn.hidden = true;
+    reactionBar.hidden = true;
+    closeResult();
     disarmLeave();
     roundFinished = false;
   }
@@ -312,6 +432,12 @@ muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
 tabPlayersBtn.addEventListener("click", () => showTab("players"));
 tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));
 for (const btn of lbModeBtns) btn.addEventListener("click", () => selectLeaderboardMode(btn.dataset.mode));
+for (const btn of reactionBtns) {
+  btn.addEventListener("click", () => {
+    if (isPlaying() && !roundFinished) send({ type: "react", emoji: btn.dataset.emoji });
+  });
+}
+modeSelect.addEventListener("change", () => syncModeInfo(modeSelect.value));
 
 document.addEventListener("click", (event) => {
   const target = event.target;
@@ -400,22 +526,32 @@ function handle(msg) {
       board.setState(msg);
       deckEl.textContent = String(msg.deckCount);
       if (msg.target) targetEl.textContent = String(msg.target);
+      syncModeInfo(msg.mode || modeSelect.value);
       // A finished round freezes the board until someone starts a new one.
       againBtn.hidden = !msg.winner;
       againModeWrap.hidden = !msg.winner;
       reshuffleBtn.hidden = !!msg.winner;
       clearBtn.hidden = !!msg.winner;
       hintBtn.hidden = !!msg.winner;
+      reactionBar.hidden = !!msg.winner;
+      if (msg.winner) openResult(msg);
+      else closeResult();
+      updateHostControls();
       leaveBtn.hidden = !isSoloRoom;
       if (leaveBtn.hidden) disarmLeave();
       board.setLocked(roundFinished);
     } else {
       board.clearSelection();
       leaveBtn.hidden = true;
+      reactionBar.hidden = true;
+      closeResult();
     }
 
     if (msg.mode) {
-      if (modeSelect.value !== msg.mode) modeSelect.value = msg.mode;
+      if (modeSelect.value !== msg.mode) {
+        modeSelect.value = msg.mode;
+        syncModeInfo(msg.mode);
+      }
       if (againModeSelect.value !== msg.mode) againModeSelect.value = msg.mode;
     }
     if (msg.notice) setStatus(msg.notice, "info");
@@ -434,6 +570,10 @@ function handle(msg) {
     updateHostControls();
     const me = (msg.players || []).find((p) => p.id === auth.user.id);
     if (me) setScore(me.points);
+    return;
+  }
+  if (msg.type === "reaction") {
+    spawnReaction(msg.emoji, msg.user?.name || "Pemain", msg.user?.id === auth.user.id);
     return;
   }
   if (msg.type === "claim_ok") {
@@ -530,4 +670,5 @@ async function start() {
 
 syncMute();
 syncHintButton();
+syncModeInfo(modeSelect.value);
 start();

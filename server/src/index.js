@@ -258,7 +258,8 @@ function safeSend(ws, msg) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
 }
 
-const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750 };
+const RATE_MS = { claim: 250, hint: 750, start: 750, again: 750, reshuffle: 250, leave: 750, react: 300 };
+const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
   const ms = RATE_MS[type];
   if (!ms) return true;
@@ -442,6 +443,15 @@ wss.on("connection", (ws) => {
       else if (!db.useHintToday(ws.user.id)) safeSend(ws, { type: "hint_bad", reason: "One hint per day." });
       // Only the requester ever receives this; nothing is broadcast.
       else safeSend(ws, { type: "hint", ids: result.ids, version: result.version });
+      return;
+    }
+
+    if (msg.type === "react") {
+      if (room.phase !== "playing" || room.winner) return;
+      const emoji = String(msg.emoji || "");
+      if (!REACTIONS.has(emoji)) return;
+      if (!allowRate(ws, "react")) return;
+      broadcast(room.id, { type: "reaction", emoji, user: { id: ws.user.id, name: ws.user.name } });
       return;
     }
 
