@@ -2,6 +2,7 @@ import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
+import { initBgm, startBgm, stopBgm } from "./bgm.js";
 import { YahtzeeView } from "./yahtzee.js";
 import { Connect4View } from "./connect4.js";
 import { KataView } from "./kata.js";
@@ -391,7 +392,9 @@ function syncMute() {
   const muted = isMuted();
   muteBtn.textContent = muted ? "Suara: off" : "Suara: on";
   muteBtn.setAttribute("aria-pressed", String(muted));
-  muteBtn.title = muted ? "Nyalakan suara" : "Matikan suara";
+  muteBtn.title = muted ? "Nyalakan musik & efek suara" : "Matikan musik & efek suara";
+  if (muted) stopBgm();
+  else startBgm();
 }
 
 function burstConfetti() {
@@ -434,9 +437,9 @@ function setChrome(game) {
     brandBadge.textContent = "KATA";
     document.title = "RVP · Kata Rahasia";
   } else {
-    brandEyebrow.textContent = "Discord Activity · Game Hub";
-    brandBadge.textContent = "GAMES";
-    document.title = "RVP · Game Hub";
+    brandEyebrow.textContent = "Discord Activity · RVP Board";
+    brandBadge.textContent = "BOARD";
+    document.title = "RVP Board";
   }
 }
 
@@ -863,6 +866,7 @@ async function start() {
   setStatus(message, tone);
 }
 
+initBgm();
 syncMute();
 syncHintButton();
 syncModeInfo(modeSelect.value);

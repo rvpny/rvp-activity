@@ -110,7 +110,7 @@ app.get("/terms-of-service", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ketentuan Layanan - RVP Game Hub</title>
+  <title>Ketentuan Layanan - RVP Board</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -124,7 +124,7 @@ app.get("/terms-of-service", (_req, res) => {
 </head>
 <body>
   <h1>Ketentuan Layanan (Terms of Service)</h1>
-  <p><strong>RVP Game Hub</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, dan Kata Rahasia multiplayer berbasis server.</p>
+  <p><strong>RVP Board</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, dan Kata Rahasia multiplayer berbasis server.</p>
   <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
 
   <h2>1. Penerimaan Ketentuan</h2>
@@ -161,7 +161,7 @@ app.get("/terms-of-service", (_req, res) => {
   <h2>10. Kontak</h2>
   <p>Jika Anda memiliki pertanyaan tentang ketentuan ini, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
 
-  <div class="meta">RVP Game Hub · https://set.rvp.my.id</div>
+  <div class="meta">RVP Board · https://set.rvp.my.id</div>
 </body>
 </html>`);
 });
@@ -172,7 +172,7 @@ app.get("/privacy-policy", (_req, res) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kebijakan Privasi - RVP Game Hub</title>
+  <title>Kebijakan Privasi - RVP Board</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -186,7 +186,7 @@ app.get("/privacy-policy", (_req, res) => {
 </head>
 <body>
   <h1>Kebijakan Privasi (Privacy Policy)</h1>
-  <p><strong>RVP Game Hub</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
+  <p><strong>RVP Board</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
   <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
 
   <h2>1. Informasi yang Kami Kumpulkan</h2>
@@ -242,7 +242,7 @@ app.get("/privacy-policy", (_req, res) => {
   <h2>9. Kontak</h2>
   <p>Jika Anda memiliki pertanyaan atau permintaan privasi, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
 
-  <div class="meta">RVP Game Hub · https://set.rvp.my.id</div>
+  <div class="meta">RVP Board · https://set.rvp.my.id</div>
 </body>
 </html>`);
 });

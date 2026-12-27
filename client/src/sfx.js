@@ -26,7 +26,7 @@ export function __resetAudioForTest() {
   muted = false;
 }
 
-function getAudioContext() {
+export function getAudioContext() {
   if (typeof window === "undefined" || !window.AudioContext) return null;
   if (!audioContext) audioContext = new window.AudioContext();
   if (audioContext.state === "suspended") {
