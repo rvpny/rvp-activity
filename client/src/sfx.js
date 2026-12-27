@@ -61,21 +61,21 @@ export function playSfx(name) {
     if (!context) return;
 
     if (name === "click") {
-      playTone(context, 440, 0.035, 0, "sine", 0.025);
+      playTone(context, 440, 0.035, 0, "sine", 0.06);
     } else if (name === "pick") {
-      playTone(context, 560, 0.05, 0, "sine", 0.035);
+      playTone(context, 560, 0.05, 0, "sine", 0.075);
     } else if (name === "correct") {
-      playTone(context, 523.25, 0.09);
-      playTone(context, 783.99, 0.12, 0.07);
+      playTone(context, 523.25, 0.09, 0, "sine", 0.07);
+      playTone(context, 783.99, 0.12, 0.07, "sine", 0.085);
     } else if (name === "wrong") {
-      playTone(context, 140, 0.16, 0, "triangle", 0.045);
+      playTone(context, 140, 0.16, 0, "triangle", 0.09);
     } else if (name === "win") {
       [523.25, 659.25, 783.99, 1046.5].forEach((frequency, i) => {
-        playTone(context, frequency, 0.1, i * 0.075);
+        playTone(context, frequency, 0.1, i * 0.075, "sine", 0.08);
       });
     } else if (name === "lose") {
-      playTone(context, 392, 0.12);
-      playTone(context, 311.13, 0.18, 0.09);
+      playTone(context, 392, 0.12, 0, "sine", 0.08);
+      playTone(context, 311.13, 0.18, 0.09, "sine", 0.085);
     }
   } catch {
     // Sound must never block gameplay.

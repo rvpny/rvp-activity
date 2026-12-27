@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { __resetAudioForTest, setMuted } from "../src/sfx.js";
-import { __resetBgmForTest, initBgm, startBgm, stopBgm, unlockBgm } from "../src/bgm.js";
+import {
+  BGM_TRACKS, DEFAULT_BGM_VOLUME, __resetBgmForTest, getBgmTrack, getBgmVolume,
+  initBgm, setBgmTrack, setBgmVolume, startBgm, stopBgm, unlockBgm,
+} from "../src/bgm.js";
 
 function makeFakeAudioContext(created) {
   return class FakeAudioContext {
@@ -14,6 +17,7 @@ function makeFakeAudioContext(created) {
       this.sampleRate = 44100;
       this.oscCount = 0;
       this.noiseCount = 0;
+      this.gains = [];
       created.last = this;
       Object.defineProperty(this, "currentTime", { get: () => (Date.now() - this._t0) / 1000 });
     }
@@ -31,11 +35,17 @@ function makeFakeAudioContext(created) {
       };
     }
     createGain() {
-      return {
-        gain: { value: 0.0001, setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} },
-        connect() {},
-        disconnect() {},
+      const gain = {
+        value: 0.0001,
+        lastSet: null,
+        targets: [],
+        setValueAtTime(v) { this.lastSet = v; },
+        exponentialRampToValueAtTime(v) { this.lastSet = v; },
+        cancelScheduledValues() {},
+        setTargetAtTime(v) { this.targets.push(v); this.lastSet = v; },
       };
+      this.gains.push({ gain });
+      return { gain, connect() {}, disconnect() {} };
     }
     createBuffer(channels, length, sampleRate) {
       return { length, sampleRate, getChannelData: () => new Float32Array(length) };
@@ -102,6 +112,62 @@ test("bgm waits for unlock, respects mute, and stops cleanly", async () => {
     setMuted(true);
     startBgm();
     assert.equal(created.last.oscCount, stoppedAt, "muted bgm stays silent");
+  } finally {
+    __resetBgmForTest();
+    __resetAudioForTest();
+    setMuted(false);
+    globalThis.window = originalWindow;
+    if (originalLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("bgm volume and track controls persist and update the live master gain", async () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const store = new Map();
+  globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
+  const created = { count: 0, last: null };
+  try {
+    __resetAudioForTest();
+    __resetBgmForTest();
+    setMuted(false);
+    globalThis.window = { AudioContext: makeFakeAudioContext(created), addEventListener() {} };
+
+    assert.deepEqual(BGM_TRACKS.map((t) => t.id), ["santai", "ceria"]);
+    assert.equal(getBgmTrack(), "santai");
+    assert.equal(getBgmVolume(), DEFAULT_BGM_VOLUME);
+    assert.equal(DEFAULT_BGM_VOLUME, 70);
+
+    initBgm();
+    unlockBgm();
+    const ctx = created.last;
+    const masterGain = ctx.gains[0].gain;
+    assert.ok(Math.abs(masterGain.lastSet - 0.8 * 0.7) < 1e-9, "default volume maps to 70% of max gain");
+
+    assert.equal(setBgmVolume(25), 25);
+    assert.equal(store.get("rvp-bgm-volume"), "25");
+    assert.deepEqual(masterGain.targets, [0.2]);
+    assert.equal(setBgmVolume(250), 100);
+    assert.equal(setBgmVolume(-10), 0);
+    assert.ok(Math.abs(masterGain.targets.at(-1) - 0.0001) < 1e-9, "zero volume clamps to a silent gain");
+    assert.equal(setBgmVolume("abc"), DEFAULT_BGM_VOLUME, "invalid volume falls back to default");
+    assert.equal(setBgmVolume(60), 60);
+    assert.equal(store.get("rvp-bgm-volume"), "60");
+
+    assert.equal(setBgmTrack("ceria"), true);
+    assert.equal(getBgmTrack(), "ceria");
+    assert.equal(store.get("rvp-bgm-track"), "ceria");
+    assert.equal(setBgmTrack("tidak-ada"), false);
+    assert.equal(getBgmTrack(), "ceria");
+
+    const before = ctx.oscCount;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(ctx.oscCount > before, "switching track keeps the scheduler running");
+
+    __resetBgmForTest();
+    assert.equal(getBgmTrack(), "ceria", "track choice reloads from storage");
+    assert.equal(getBgmVolume(), 60, "volume reloads from storage");
   } finally {
     __resetBgmForTest();
     __resetAudioForTest();

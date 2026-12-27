@@ -2,7 +2,7 @@ import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
-import { initBgm, startBgm, stopBgm } from "./bgm.js";
+import { getBgmTrack, getBgmVolume, initBgm, setBgmTrack, setBgmVolume, startBgm, stopBgm } from "./bgm.js";
 import { YahtzeeView } from "./yahtzee.js";
 import { Connect4View } from "./connect4.js";
 import { KataView } from "./kata.js";
@@ -38,6 +38,9 @@ const lobbyPlayersEl = document.getElementById("lobby-players");
 const soloBtn = document.getElementById("solo");
 const multiplayerBtn = document.getElementById("multiplayer");
 const muteBtn = document.getElementById("mute");
+const bgmTrackSelect = document.getElementById("bgm-track");
+const bgmVolumeInput = document.getElementById("bgm-volume");
+const bgmVolumeOut = document.getElementById("bgm-volume-out");
 const confettiEl = document.getElementById("confetti");
 const tabPlayersBtn = document.getElementById("tab-players");
 const tabLeaderboardBtn = document.getElementById("tab-leaderboard");
@@ -397,6 +400,14 @@ function syncMute() {
   else startBgm();
 }
 
+function syncMusicControls() {
+  bgmTrackSelect.value = getBgmTrack();
+  const volume = getBgmVolume();
+  bgmVolumeInput.value = String(volume);
+  bgmVolumeInput.style.setProperty("--vol", `${volume}%`);
+  bgmVolumeOut.textContent = String(volume);
+}
+
 function burstConfetti() {
   confettiEl.innerHTML = "";
   const colors = ["#d4544a", "#2a8a63", "#7a5ab8", "#e6c24d", "#4a90d9"];
@@ -565,6 +576,8 @@ leaveBtn.addEventListener("click", () => {
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
 muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
+bgmTrackSelect.addEventListener("change", () => { setBgmTrack(bgmTrackSelect.value); syncMusicControls(); });
+bgmVolumeInput.addEventListener("input", () => { setBgmVolume(Number(bgmVolumeInput.value)); syncMusicControls(); });
 tabPlayersBtn.addEventListener("click", () => showTab("players"));
 tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));
 for (const btn of lbModeBtns) btn.addEventListener("click", () => selectLeaderboardMode(btn.dataset.mode));
@@ -868,6 +881,7 @@ async function start() {
 
 initBgm();
 syncMute();
+syncMusicControls();
 syncHintButton();
 syncModeInfo(modeSelect.value);
 start();

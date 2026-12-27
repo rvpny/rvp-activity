@@ -32,6 +32,20 @@
               <strong id="hud-deck" title="Cards left in deck">81</strong>
             </div>
           </div>
+          <div class="music-ctrl" role="group" aria-label="Musik latar">
+            <label class="pill pill-music" for="bgm-track">
+              <span class="pill-label">Musik</span>
+              <select id="bgm-track" class="music-select" aria-label="Pilih lagu latar">
+                <option value="santai">Santai</option>
+                <option value="ceria">Ceria</option>
+              </select>
+            </label>
+            <label class="pill pill-music" for="bgm-volume" title="Volume musik">
+              <span class="pill-label">Vol</span>
+              <input id="bgm-volume" class="bgm-volume" type="range" min="0" max="100" step="5" value="70" aria-label="Volume musik" />
+              <output id="bgm-volume-out" class="bgm-volume-out" for="bgm-volume">70</output>
+            </label>
+          </div>
           <button id="mute" class="pill pill-btn" type="button" aria-pressed="false" title="Matikan musik &amp; efek suara">Suara: on</button>
           <button id="home-btn" class="pill pill-btn" type="button" hidden title="Kembali ke pilih game">← Home</button>
         </div>

@@ -1,42 +1,141 @@
 import { getAudioContext, isMuted } from "./sfx.js";
 
 // Chill-fun looping BGM, synthesized with Web Audio (no audio files).
-export const BGM_BPM = 86;
-const STEP_SECONDS = 60 / BGM_BPM / 4; // one sixteenth note
+export const BGM_TRACKS = [
+  { id: "santai", label: "Santai" },
+  { id: "ceria", label: "Ceria" },
+];
+export const DEFAULT_BGM_VOLUME = 70;
+const MAX_MASTER_GAIN = 0.8;
+const STORAGE_TRACK = "rvp-bgm-track";
+const STORAGE_VOLUME = "rvp-bgm-volume";
 const BAR_STEPS = 16;
 const LOOKAHEAD = 0.28;
-const MASTER_GAIN = 0.55;
 
-// 8-bar loop: Cmaj7 | Am7 | Fmaj7 | G7 | Cmaj7 | Em7 | Fmaj7 | G7
-const BARS = [
-  { bass: 130.81, tones: [261.63, 329.63, 392.0, 493.88] },
-  { bass: 110.0, tones: [220.0, 261.63, 329.63, 392.0] },
-  { bass: 87.31, tones: [174.61, 220.0, 261.63, 329.63] },
-  { bass: 98.0, tones: [196.0, 246.94, 293.66, 349.23] },
-  { bass: 130.81, tones: [261.63, 329.63, 392.0, 493.88] },
-  { bass: 82.41, tones: [164.81, 196.0, 246.94, 293.66] },
-  { bass: 87.31, tones: [174.61, 220.0, 261.63, 329.63] },
-  { bass: 98.0, tones: [196.0, 246.94, 293.66, 349.23] },
-];
+const NOTE = {
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, Bb5: 932.33, C6: 1046.5, D6: 1174.66,
+};
 
-const NOTE = { C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.0, C6: 1046.5 };
-const MELODY = [
-  [[0, "E5"], [2, "G5"], [4, "A5"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "E5"]],
-  [[0, "C5"], [2, "E5"], [4, "G5"], [6, "E5"], [8, "A5"], [10, "G5"], [12, "E5"]],
-  [[0, "A5"], [2, "G5"], [4, "E5"], [6, "C5"], [8, "D5"], [10, "E5"], [12, "G5"], [14, "E5"]],
-  [[0, "D5"], [2, "E5"], [4, "G5"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "D5"]],
-  [[0, "E5"], [2, "G5"], [4, "C6"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "G5"]],
-  [[0, "G5"], [2, "E5"], [4, "D5"], [6, "E5"], [8, "G5"], [10, "A5"], [12, "G5"], [14, "E5"]],
-  [[0, "A5"], [2, "C6"], [4, "A5"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "C5"], [14, "D5"]],
-  [[0, "D5"], [2, "E5"], [4, "G5"], [6, "E5"], [8, "D5"], [10, "C5"], [12, "D5"]],
-].map((notes) => new Map(notes.map(([s, name]) => [s, NOTE[name]])));
+const RAW_TRACKS = {
+  // Original warm lo-fi loop: Cmaj7 | Am7 | Fmaj7 | G7 | Cmaj7 | Em7 | Fmaj7 | G7
+  santai: {
+    id: "santai",
+    label: "Santai",
+    bpm: 86,
+    bars: [
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 493.88] },
+      { bass: 110.0, tones: [220.0, 261.63, 329.63, 392.0] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 329.63] },
+      { bass: 98.0, tones: [196.0, 246.94, 293.66, 349.23] },
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 493.88] },
+      { bass: 82.41, tones: [164.81, 196.0, 246.94, 293.66] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 329.63] },
+      { bass: 98.0, tones: [196.0, 246.94, 293.66, 349.23] },
+    ],
+    melody: [
+      [[0, "E5"], [2, "G5"], [4, "A5"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "E5"]],
+      [[0, "C5"], [2, "E5"], [4, "G5"], [6, "E5"], [8, "A5"], [10, "G5"], [12, "E5"]],
+      [[0, "A5"], [2, "G5"], [4, "E5"], [6, "C5"], [8, "D5"], [10, "E5"], [12, "G5"], [14, "E5"]],
+      [[0, "D5"], [2, "E5"], [4, "G5"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "D5"]],
+      [[0, "E5"], [2, "G5"], [4, "C6"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "G5"]],
+      [[0, "G5"], [2, "E5"], [4, "D5"], [6, "E5"], [8, "G5"], [10, "A5"], [12, "G5"], [14, "E5"]],
+      [[0, "A5"], [2, "C6"], [4, "A5"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "C5"], [14, "D5"]],
+      [[0, "D5"], [2, "E5"], [4, "G5"], [6, "E5"], [8, "D5"], [10, "C5"], [12, "D5"]],
+    ],
+    bassSteps: { 0: [1, 0.5], 6: [1, 0.28], 10: [1.5, 0.32] },
+    kick: [0, 8, 10],
+    clap: [4, 12],
+    hat: [2, 6, 10, 14],
+    layers: { pad: 0.018, bass: 0.065, melody: 0.05, kick: 0.12, clap: 0.032, hat: 0.014, melodyDur: 0.38 },
+  },
+  // Original bouncy shop-loop: Fmaj7 | Dm7 | Gm7 | C7 | Fmaj7 | Dm7 | Bbmaj7 | C7
+  ceria: {
+    id: "ceria",
+    label: "Ceria",
+    bpm: 112,
+    bars: [
+      { bass: 87.31, tones: [349.23, 440.0, 523.25, 659.25] },
+      { bass: 146.83, tones: [293.66, 349.23, 440.0, 523.25] },
+      { bass: 98.0, tones: [196.0, 233.08, 293.66, 349.23] },
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 466.16] },
+      { bass: 87.31, tones: [349.23, 440.0, 523.25, 659.25] },
+      { bass: 146.83, tones: [293.66, 349.23, 440.0, 523.25] },
+      { bass: 116.54, tones: [233.08, 293.66, 349.23, 440.0] },
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 466.16] },
+    ],
+    melody: [
+      [[0, "A5"], [2, "C6"], [4, "A5"], [6, "F5"], [8, "G5"], [10, "A5"], [12, "F5"]],
+      [[0, "D5"], [2, "F5"], [4, "A5"], [6, "F5"], [8, "G5"], [10, "E5"], [12, "F5"]],
+      [[0, "Bb5"], [2, "A5"], [4, "G5"], [6, "D5"], [8, "F5"], [10, "G5"], [12, "A5"]],
+      [[0, "G5"], [2, "E5"], [4, "G5"], [6, "Bb5"], [8, "A5"], [10, "G5"], [12, "E5"]],
+      [[0, "A5"], [2, "C6"], [4, "D6"], [6, "C6"], [8, "A5"], [10, "G5"], [12, "F5"]],
+      [[0, "F5"], [2, "A5"], [4, "D6"], [6, "A5"], [8, "G5"], [10, "F5"], [12, "D5"]],
+      [[0, "Bb5"], [2, "A5"], [4, "G5"], [6, "F5"], [8, "D5"], [10, "F5"], [12, "G5"]],
+      [[0, "E5"], [2, "G5"], [4, "A5"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "E5"], [14, "G5"]],
+    ],
+    bassSteps: { 0: [1, 0.32], 4: [1.5, 0.2], 8: [1, 0.32], 12: [1.5, 0.2], 14: [1, 0.16] },
+    kick: [0, 8, 10],
+    clap: [4, 12],
+    hat: [2, 4, 6, 10, 12, 14],
+    layers: { pad: 0.014, bass: 0.06, melody: 0.06, kick: 0.11, clap: 0.028, hat: 0.011, melodyDur: 0.26 },
+  },
+};
 
-const BASS_STEPS = { 0: [1, 0.5], 6: [1, 0.28], 10: [1.5, 0.32] };
-const KICK_STEPS = new Set([0, 8, 10]);
-const CLAP_STEPS = new Set([4, 12]);
-const HAT_STEPS = new Set([2, 6, 10, 14]);
-const TOTAL_STEPS = BARS.length * BAR_STEPS;
-const BAR_SECONDS = BAR_STEPS * STEP_SECONDS;
+function buildTrack(raw) {
+  const stepSeconds = 60 / raw.bpm / 4;
+  return {
+    ...raw,
+    stepSeconds,
+    barSeconds: stepSeconds * BAR_STEPS,
+    totalSteps: raw.bars.length * BAR_STEPS,
+    melodyMaps: raw.melody.map((notes) => new Map(notes.map(([s, name]) => [s, NOTE[name]]))),
+    kickSet: new Set(raw.kick),
+    clapSet: new Set(raw.clap),
+    hatSet: new Set(raw.hat),
+  };
+}
+
+const TRACKS = Object.fromEntries(Object.entries(RAW_TRACKS).map(([id, raw]) => [id, buildTrack(raw)]));
+const TRACK_IDS = BGM_TRACKS.map((track) => track.id);
+
+function readStorage(key) {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(key, String(value));
+  } catch {
+    /* ignore */
+  }
+}
+
+function loadTrack() {
+  const saved = readStorage(STORAGE_TRACK);
+  return TRACK_IDS.includes(saved) ? saved : TRACK_IDS[0];
+}
+
+function clampVolume(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULT_BGM_VOLUME;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
+
+function loadVolume() {
+  const saved = readStorage(STORAGE_VOLUME);
+  if (saved === null || saved === "") return DEFAULT_BGM_VOLUME;
+  return clampVolume(saved);
+}
+
+function masterGain(volume) {
+  return Math.max(0.0001, (MAX_MASTER_GAIN * volume) / 100);
+}
 
 let ctx = null;
 let master = null;
@@ -47,10 +146,13 @@ let running = false;
 let unlocked = false;
 let noiseCtx = null;
 let noiseBuffer = null;
+let trackId = loadTrack();
+let volume = loadVolume();
 
-function mark(value) {
+function mark() {
   if (typeof document !== "undefined" && document.documentElement) {
-    document.documentElement.dataset.bgm = value;
+    document.documentElement.dataset.bgm = running ? "on" : "off";
+    document.documentElement.dataset.bgmTrack = trackId;
   }
 }
 
@@ -101,49 +203,87 @@ function noiseHit(dest, { start, dur, peak, freq, type = "highpass" }) {
   src.onended = () => { src.disconnect(); filter.disconnect(); gain.disconnect(); };
 }
 
-function playStep(index, t) {
+function playStep(track, index, t) {
   const barIndex = Math.floor(index / BAR_STEPS);
   const s = index % BAR_STEPS;
-  const bar = BARS[barIndex];
+  const bar = track.bars[barIndex];
+  const layers = track.layers;
 
   if (s === 0) {
     for (const freq of bar.tones) {
-      blip(master, { type: "triangle", freq, start: t, dur: BAR_SECONDS + 0.25, peak: 0.018, attack: 0.3 });
+      blip(master, { type: "triangle", freq, start: t, dur: track.barSeconds + 0.25, peak: layers.pad, attack: 0.3 });
     }
   }
 
-  const bass = BASS_STEPS[s];
+  const bass = track.bassSteps[s];
   if (bass) {
-    blip(master, { type: "triangle", freq: bar.bass * bass[0], start: t, dur: bass[1], peak: 0.065, attack: 0.02 });
+    blip(master, { type: "triangle", freq: bar.bass * bass[0], start: t, dur: bass[1], peak: layers.bass, attack: 0.02 });
   }
 
-  const melody = MELODY[barIndex].get(s);
+  const melody = track.melodyMaps[barIndex].get(s);
   if (melody) {
-    blip(master, { type: "triangle", freq: melody, start: t, dur: 0.38, peak: 0.05, attack: 0.008 });
+    blip(master, { type: "triangle", freq: melody, start: t, dur: layers.melodyDur, peak: layers.melody, attack: 0.008 });
   }
 
-  if (KICK_STEPS.has(s)) {
-    blip(master, { type: "sine", freq: 130, toFreq: 46, start: t, dur: 0.16, peak: 0.12, attack: 0.004 });
+  if (track.kickSet.has(s)) {
+    blip(master, { type: "sine", freq: 130, toFreq: 46, start: t, dur: 0.16, peak: layers.kick, attack: 0.004 });
   }
-  if (CLAP_STEPS.has(s)) {
-    noiseHit(master, { start: t, dur: 0.09, peak: 0.032, freq: 1800, type: "bandpass" });
+  if (track.clapSet.has(s)) {
+    noiseHit(master, { start: t, dur: 0.09, peak: layers.clap, freq: 1800, type: "bandpass" });
   }
-  if (HAT_STEPS.has(s)) {
-    noiseHit(master, { start: t, dur: 0.045, peak: 0.014, freq: 7000 });
+  if (track.hatSet.has(s)) {
+    noiseHit(master, { start: t, dur: 0.045, peak: layers.hat, freq: 7000 });
   }
 }
 
 function schedule() {
   if (!running || !ctx || !master) return;
   if (isMuted()) { stopBgm(); return; }
+  const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
   const now = ctx.currentTime;
   // Timers throttle in background tabs; jump forward instead of bursting old notes.
   if (nextTime < now - 0.5) nextTime = now + 0.06;
   while (nextTime < now + LOOKAHEAD) {
-    try { playStep(step, nextTime); } catch { /* keep the beat alive */ }
-    step = (step + 1) % TOTAL_STEPS;
-    nextTime += STEP_SECONDS;
+    try { playStep(track, step, nextTime); } catch { /* keep the beat alive */ }
+    step = (step + 1) % track.totalSteps;
+    nextTime += track.stepSeconds;
   }
+}
+
+export function getBgmTrack() {
+  return trackId;
+}
+
+export function setBgmTrack(id) {
+  if (!TRACK_IDS.includes(id)) return false;
+  trackId = id;
+  writeStorage(STORAGE_TRACK, id);
+  if (running && ctx) {
+    step = 0;
+    nextTime = ctx.currentTime + 0.06;
+  }
+  mark();
+  return true;
+}
+
+export function getBgmVolume() {
+  return volume;
+}
+
+export function setBgmVolume(value) {
+  volume = clampVolume(value);
+  writeStorage(STORAGE_VOLUME, volume);
+  if (running && master && ctx) {
+    try {
+      const now = ctx.currentTime;
+      const target = masterGain(volume);
+      if (typeof master.gain.cancelScheduledValues === "function") master.gain.cancelScheduledValues(now);
+      if (typeof master.gain.setTargetAtTime === "function") master.gain.setTargetAtTime(target, now, 0.04);
+      else master.gain.setValueAtTime(target, now);
+    } catch { /* ignore */ }
+    mark();
+  }
+  return volume;
 }
 
 export function startBgm() {
@@ -154,14 +294,14 @@ export function startBgm() {
     ctx = context;
     master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(MASTER_GAIN, ctx.currentTime + 0.6);
+    master.gain.exponentialRampToValueAtTime(masterGain(volume), ctx.currentTime + 0.6);
     master.connect(ctx.destination);
     step = 0;
     nextTime = ctx.currentTime + 0.08;
     running = true;
     schedule();
     timer = setInterval(schedule, 110);
-    mark("on");
+    mark();
   } catch {
     running = false;
     if (timer) { clearInterval(timer); timer = null; }
@@ -189,7 +329,7 @@ export function stopBgm() {
       try { m.disconnect(); } catch { /* ignore */ }
     }
   }
-  mark("off");
+  mark();
 }
 
 export function unlockBgm() {
@@ -208,4 +348,6 @@ export function __resetBgmForTest() {
   unlocked = false;
   noiseCtx = null;
   noiseBuffer = null;
+  trackId = loadTrack();
+  volume = loadVolume();
 }

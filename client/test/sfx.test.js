@@ -70,6 +70,52 @@ test("playSfx schedules all six minimal sounds", () => {
   }
 });
 
+test("sfx peak volumes are boosted for buttons, win, and lose", () => {
+  const originalWindow = globalThis.window;
+  const peaks = [];
+  class FakeAudioContext {
+    constructor() { this.currentTime = 0; this.destination = {}; this.state = "running"; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return { type: "sine", frequency: { setValueAtTime() {} }, connect() {}, disconnect() {}, start() {}, stop() {}, onended: null }; }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime(value) { if (value > 0.00011 && value < 0.5) peaks.push(value); },
+        },
+        connect() {},
+        disconnect() {},
+      };
+    }
+  }
+  try {
+    __resetAudioForTest();
+    globalThis.window = { AudioContext: FakeAudioContext };
+    const maxPeak = (name) => {
+      peaks.length = 0;
+      playSfx(name);
+      return Math.max(...peaks);
+    };
+    const levels = {
+      click: maxPeak("click"),
+      pick: maxPeak("pick"),
+      correct: maxPeak("correct"),
+      wrong: maxPeak("wrong"),
+      win: maxPeak("win"),
+      lose: maxPeak("lose"),
+    };
+    for (const [name, level] of Object.entries(levels)) {
+      assert.ok(level >= 0.06, `${name} peak ${level} should be boosted`);
+    }
+    assert.ok(levels.win >= 0.08 && levels.lose >= 0.08, `win/lose loud: ${JSON.stringify(levels)}`);
+    assert.ok(levels.click > 0.025, "click louder than the old 0.025");
+    assert.ok(levels.win > 0.035 && levels.lose > 0.035, "win/lose louder than the old 0.035");
+  } finally {
+    __resetAudioForTest();
+    globalThis.window = originalWindow;
+  }
+});
+
 test("mute suppresses audio and toggles", () => {
   const originalWindow = globalThis.window;
   const originalLocalStorage = globalThis.localStorage;
