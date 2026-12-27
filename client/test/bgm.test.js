@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { __resetAudioForTest, setMuted } from "../src/sfx.js";
 import {
   BGM_TRACKS, DEFAULT_BGM_VOLUME, __resetBgmForTest, getBgmTrack, getBgmVolume,
-  initBgm, setBgmTrack, setBgmVolume, startBgm, stopBgm, unlockBgm,
+  initBgm, nextBgmTrack, nextPlaylistStep, setBgmVolume, startBgm, stopBgm, unlockBgm,
 } from "../src/bgm.js";
 
 function makeFakeAudioContext(created) {
@@ -122,7 +122,33 @@ test("bgm waits for unlock, respects mute, and stops cleanly", async () => {
   }
 });
 
-test("bgm volume and track controls persist and update the live master gain", async () => {
+test("bgm playlist plays each track once then switches to the next", () => {
+  assert.equal(nextBgmTrack("santai"), "ceria");
+  assert.equal(nextBgmTrack("ceria"), "santai");
+  assert.equal(nextBgmTrack("unknown"), "santai", "unknown track falls back to first track");
+
+  // Every track is an 8-bar loop of 16 steps: 127 -> next bar step, last step -> next track step 0.
+  for (const id of ["santai", "ceria"]) {
+    const mid = nextPlaylistStep(id, 126);
+    assert.deepEqual(mid, { trackId: id, step: 127 });
+    const wrapped = nextPlaylistStep(id, 127);
+    assert.deepEqual(wrapped, { trackId: nextBgmTrack(id), step: 0 });
+  }
+  assert.equal(nextPlaylistStep("santai", 127).trackId, "ceria");
+  assert.equal(nextPlaylistStep("ceria", 127).trackId, "santai");
+
+  // Walking a whole santai loop lands on ceria without skipping any step.
+  let cursor = { trackId: "santai", step: 0 };
+  let steps = 0;
+  do {
+    cursor = nextPlaylistStep(cursor.trackId, cursor.step);
+    steps += 1;
+  } while (cursor.trackId === "santai");
+  assert.equal(steps, 8 * 16, "santai plays its full 8-bar loop before switching");
+  assert.deepEqual(cursor, { trackId: "ceria", step: 0 });
+});
+
+test("bgm volume control persists and updates the live master gain", async () => {
   const originalWindow = globalThis.window;
   const originalLocalStorage = globalThis.localStorage;
   const store = new Map();
@@ -135,7 +161,7 @@ test("bgm volume and track controls persist and update the live master gain", as
     globalThis.window = { AudioContext: makeFakeAudioContext(created), addEventListener() {} };
 
     assert.deepEqual(BGM_TRACKS.map((t) => t.id), ["santai", "ceria"]);
-    assert.equal(getBgmTrack(), "santai");
+    assert.equal(getBgmTrack(), "santai", "playlist starts on the first track");
     assert.equal(getBgmVolume(), DEFAULT_BGM_VOLUME);
     assert.equal(DEFAULT_BGM_VOLUME, 70);
 
@@ -155,18 +181,12 @@ test("bgm volume and track controls persist and update the live master gain", as
     assert.equal(setBgmVolume(60), 60);
     assert.equal(store.get("rvp-bgm-volume"), "60");
 
-    assert.equal(setBgmTrack("ceria"), true);
-    assert.equal(getBgmTrack(), "ceria");
-    assert.equal(store.get("rvp-bgm-track"), "ceria");
-    assert.equal(setBgmTrack("tidak-ada"), false);
-    assert.equal(getBgmTrack(), "ceria");
-
     const before = ctx.oscCount;
     await new Promise((resolve) => setTimeout(resolve, 300));
-    assert.ok(ctx.oscCount > before, "switching track keeps the scheduler running");
+    assert.ok(ctx.oscCount > before, "scheduler keeps running");
 
     __resetBgmForTest();
-    assert.equal(getBgmTrack(), "ceria", "track choice reloads from storage");
+    assert.equal(getBgmTrack(), "santai", "playlist restarts on the first track");
     assert.equal(getBgmVolume(), 60, "volume reloads from storage");
   } finally {
     __resetBgmForTest();

@@ -6,7 +6,7 @@ Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based
 - On launch, pick SET, Yahtzee, Empat Sejajar, or Kata Rahasia; each game has its own screen and WS room state
 - Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room (leaving an active Empat Sejajar seat forfeits)
 - Brand/HUD and page title follow the selected game
-- Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress; header controls: track picker (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop, both original), volume slider 0-100 (default 70), and `Suara: on/off` which mutes both music and sound effects; track + volume persist in `localStorage`
+- Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress; it is a playlist: each track (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop, both original) plays its full loop and then the next one takes over. Header controls: volume slider 0-100 (default 70) and a speaker icon button that mutes/unmutes music + sound effects (slash icon when muted). Speaker waves follow the volume (0 = none, 1/2/3 waves for low/mid/high). Volume persists in `localStorage`
 - SFX: button clicks and win/lose sounds are boosted over the music so they stay clear at any BGM volume
 
 ## SET

@@ -2,7 +2,7 @@ import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
-import { getBgmTrack, getBgmVolume, initBgm, setBgmTrack, setBgmVolume, startBgm, stopBgm } from "./bgm.js";
+import { getBgmVolume, initBgm, setBgmVolume, startBgm, stopBgm } from "./bgm.js";
 import { YahtzeeView } from "./yahtzee.js";
 import { Connect4View } from "./connect4.js";
 import { KataView } from "./kata.js";
@@ -38,7 +38,6 @@ const lobbyPlayersEl = document.getElementById("lobby-players");
 const soloBtn = document.getElementById("solo");
 const multiplayerBtn = document.getElementById("multiplayer");
 const muteBtn = document.getElementById("mute");
-const bgmTrackSelect = document.getElementById("bgm-track");
 const bgmVolumeInput = document.getElementById("bgm-volume");
 const bgmVolumeOut = document.getElementById("bgm-volume-out");
 const confettiEl = document.getElementById("confetti");
@@ -391,21 +390,35 @@ function syncHintButton() {
   hintBtn.title = hintUsedToday ? "Hint sudah dipakai hari ini" : "Tampilkan satu SET (sekali per hari)";
 }
 
+function speakerLevel(volume, muted) {
+  if (muted || volume <= 0) return 0;
+  if (volume <= 33) return 1;
+  if (volume <= 66) return 2;
+  return 3;
+}
+
 function syncMute() {
   const muted = isMuted();
-  muteBtn.textContent = muted ? "Suara: off" : "Suara: on";
   muteBtn.setAttribute("aria-pressed", String(muted));
+  muteBtn.setAttribute("aria-label", muted ? "Nyalakan suara" : "Matikan suara");
   muteBtn.title = muted ? "Nyalakan musik & efek suara" : "Matikan musik & efek suara";
   if (muted) stopBgm();
   else startBgm();
+  syncSpeaker();
+}
+
+function syncSpeaker() {
+  const muted = isMuted();
+  muteBtn.dataset.level = String(speakerLevel(getBgmVolume(), muted));
+  muteBtn.dataset.muted = String(muted);
 }
 
 function syncMusicControls() {
-  bgmTrackSelect.value = getBgmTrack();
   const volume = getBgmVolume();
   bgmVolumeInput.value = String(volume);
   bgmVolumeInput.style.setProperty("--vol", `${volume}%`);
   bgmVolumeOut.textContent = String(volume);
+  syncSpeaker();
 }
 
 function burstConfetti() {
@@ -575,8 +588,7 @@ leaveBtn.addEventListener("click", () => {
 });
 soloBtn.addEventListener("click", () => startMatch(false));
 multiplayerBtn.addEventListener("click", () => startMatch(true));
-muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); });
-bgmTrackSelect.addEventListener("change", () => { setBgmTrack(bgmTrackSelect.value); syncMusicControls(); });
+muteBtn.addEventListener("click", () => { toggleMuted(); syncMute(); syncMusicControls(); });
 bgmVolumeInput.addEventListener("input", () => { setBgmVolume(Number(bgmVolumeInput.value)); syncMusicControls(); });
 tabPlayersBtn.addEventListener("click", () => showTab("players"));
 tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));

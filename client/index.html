@@ -33,20 +33,20 @@
             </div>
           </div>
           <div class="music-ctrl" role="group" aria-label="Musik latar">
-            <label class="pill pill-music" for="bgm-track">
-              <span class="pill-label">Musik</span>
-              <select id="bgm-track" class="music-select" aria-label="Pilih lagu latar">
-                <option value="santai">Santai</option>
-                <option value="ceria">Ceria</option>
-              </select>
-            </label>
             <label class="pill pill-music" for="bgm-volume" title="Volume musik">
-              <span class="pill-label">Vol</span>
               <input id="bgm-volume" class="bgm-volume" type="range" min="0" max="100" step="5" value="70" aria-label="Volume musik" />
               <output id="bgm-volume-out" class="bgm-volume-out" for="bgm-volume">70</output>
             </label>
           </div>
-          <button id="mute" class="pill pill-btn" type="button" aria-pressed="false" title="Matikan musik &amp; efek suara">Suara: on</button>
+          <button id="mute" class="pill pill-btn speaker-btn" type="button" aria-pressed="false" data-level="3" aria-label="Matikan suara" title="Matikan musik &amp; efek suara">
+            <svg class="speaker-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+              <path class="speaker-body" d="M4 9h4l5-4v14l-5-4H4z" />
+              <path class="speaker-wave wave-1" d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+              <path class="speaker-wave wave-2" d="M18 6.8a7.4 7.4 0 0 1 0 10.4" />
+              <path class="speaker-wave wave-3" d="M20.4 4.4a10.8 10.8 0 0 1 0 15.2" />
+              <path class="speaker-slash" d="M4 4l16 16" />
+            </svg>
+          </button>
           <button id="home-btn" class="pill pill-btn" type="button" hidden title="Kembali ke pilih game">← Home</button>
         </div>
       </header>

@@ -1,13 +1,12 @@
 import { getAudioContext, isMuted } from "./sfx.js";
 
-// Chill-fun looping BGM, synthesized with Web Audio (no audio files).
+// Chill-fun looping BGM playlist, synthesized with Web Audio (no audio files).
 export const BGM_TRACKS = [
   { id: "santai", label: "Santai" },
   { id: "ceria", label: "Ceria" },
 ];
 export const DEFAULT_BGM_VOLUME = 70;
 const MAX_MASTER_GAIN = 0.8;
-const STORAGE_TRACK = "rvp-bgm-track";
 const STORAGE_VOLUME = "rvp-bgm-volume";
 const BAR_STEPS = 16;
 const LOOKAHEAD = 0.28;
@@ -100,6 +99,18 @@ function buildTrack(raw) {
 const TRACKS = Object.fromEntries(Object.entries(RAW_TRACKS).map(([id, raw]) => [id, buildTrack(raw)]));
 const TRACK_IDS = BGM_TRACKS.map((track) => track.id);
 
+// Playlist order: each track plays its full loop once, then the next one takes over.
+export function nextBgmTrack(id) {
+  const index = TRACK_IDS.indexOf(id);
+  return index === -1 ? TRACK_IDS[0] : TRACK_IDS[(index + 1) % TRACK_IDS.length];
+}
+
+export function nextPlaylistStep(trackId, step) {
+  const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
+  if (step + 1 < track.totalSteps) return { trackId: track.id, step: step + 1 };
+  return { trackId: nextBgmTrack(track.id), step: 0 };
+}
+
 function readStorage(key) {
   try {
     return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
@@ -114,11 +125,6 @@ function writeStorage(key, value) {
   } catch {
     /* ignore */
   }
-}
-
-function loadTrack() {
-  const saved = readStorage(STORAGE_TRACK);
-  return TRACK_IDS.includes(saved) ? saved : TRACK_IDS[0];
 }
 
 function clampVolume(value) {
@@ -146,7 +152,7 @@ let running = false;
 let unlocked = false;
 let noiseCtx = null;
 let noiseBuffer = null;
-let trackId = loadTrack();
+let trackId = TRACK_IDS[0];
 let volume = loadVolume();
 
 function mark() {
@@ -239,31 +245,24 @@ function playStep(track, index, t) {
 function schedule() {
   if (!running || !ctx || !master) return;
   if (isMuted()) { stopBgm(); return; }
-  const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
   const now = ctx.currentTime;
   // Timers throttle in background tabs; jump forward instead of bursting old notes.
   if (nextTime < now - 0.5) nextTime = now + 0.06;
   while (nextTime < now + LOOKAHEAD) {
+    const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
     try { playStep(track, step, nextTime); } catch { /* keep the beat alive */ }
-    step = (step + 1) % track.totalSteps;
+    const next = nextPlaylistStep(trackId, step);
+    if (next.trackId !== trackId) {
+      trackId = next.trackId;
+      mark();
+    }
+    step = next.step;
     nextTime += track.stepSeconds;
   }
 }
 
 export function getBgmTrack() {
   return trackId;
-}
-
-export function setBgmTrack(id) {
-  if (!TRACK_IDS.includes(id)) return false;
-  trackId = id;
-  writeStorage(STORAGE_TRACK, id);
-  if (running && ctx) {
-    step = 0;
-    nextTime = ctx.currentTime + 0.06;
-  }
-  mark();
-  return true;
 }
 
 export function getBgmVolume() {
@@ -296,6 +295,7 @@ export function startBgm() {
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
     master.gain.exponentialRampToValueAtTime(masterGain(volume), ctx.currentTime + 0.6);
     master.connect(ctx.destination);
+    trackId = TRACK_IDS[0];
     step = 0;
     nextTime = ctx.currentTime + 0.08;
     running = true;
@@ -348,6 +348,6 @@ export function __resetBgmForTest() {
   unlocked = false;
   noiseCtx = null;
   noiseBuffer = null;
-  trackId = loadTrack();
+  trackId = TRACK_IDS[0];
   volume = loadVolume();
 }
