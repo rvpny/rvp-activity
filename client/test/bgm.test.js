@@ -148,37 +148,35 @@ test("bgm playlist plays each track once then switches to the next", () => {
   assert.deepEqual(cursor, { trackId: "ceria", step: 0 });
 });
 
-test("bgm three-phase structure: intro slower, groove target, bridge glides to next track", async () => {
+test("bgm opt B: every bar and both tracks share the same constant tempo", async () => {
   const mod = await import("../src/bgm.js");
-  const { phaseForBar, bpmForBar, stepSecondsAt } = mod;
-  assert.equal(phaseForBar(0), "intro");
-  assert.equal(phaseForBar(1), "intro");
-  assert.equal(phaseForBar(2), "groove");
-  assert.equal(phaseForBar(5), "groove");
-  assert.equal(phaseForBar(6), "bridge");
-  assert.equal(phaseForBar(7), "bridge");
+  const { BGM_BPM, bpmForBar, stepSecondsAt, nextPlaylistStep, nextBgmTrack } = mod;
+  assert.equal(BGM_BPM, 96);
+  const expectedStep = 60 / 96 / 4;
 
-  // Santai 86 BPM: intro bars slower, groove at 86, bridge rises toward ceria's low intro (112*0.8=89.6).
-  assert.ok(Math.abs(bpmForBar("santai", 0) - 86 * 0.8) < 1e-9);
-  assert.ok(Math.abs(bpmForBar("santai", 1) - 86 * 0.86) < 1e-9);
-  assert.ok(Math.abs(bpmForBar("santai", 2) - 86) < 1e-9);
-  assert.ok(Math.abs(bpmForBar("santai", 5) - 86) < 1e-9);
-  const s6 = bpmForBar("santai", 6);
-  const s7 = bpmForBar("santai", 7);
-  assert.ok(s6 < s7 && s7 < 89.6, `santai bridge should rise smoothly: 86 -> ${s6} -> ${s7} -> 89.6`);
-  assert.ok(s7 - s6 < 4, "no tempo jump within the bridge");
-  assert.ok(Math.abs(bpmForBar("ceria", 0) - 112 * 0.8) < 1e-9);
+  for (const trackId of ["santai", "ceria"]) {
+    for (let bar = 0; bar < 8; bar += 1) {
+      assert.equal(bpmForBar(trackId, bar), 96, `bar ${bar} of ${trackId} at shared tempo`);
+    }
+  }
+  // Step duration is identical everywhere, including across the track change boundary.
+  assert.ok(Math.abs(stepSecondsAt("santai", 0) - expectedStep) < 1e-9);
+  assert.ok(Math.abs(stepSecondsAt("ceria", 7 * 16 + 15) - expectedStep) < 1e-9);
 
-  // Ceria -> Santai bridge comes down toward 86*0.8=68.8.
-  const c6 = bpmForBar("ceria", 6);
-  const c7 = bpmForBar("ceria", 7);
-  assert.ok(c7 < c6 && c6 < 112, `ceria bridge should fall smoothly: 112 -> ${c6} -> ${c7} -> 68.8`);
-  assert.ok(c6 - c7 < 27);
+  // Walk across a full boundary: the step delta before and after the switch is exactly equal.
+  const boundary = nextPlaylistStep("santai", 127);
+  assert.deepEqual(boundary, { trackId: nextBgmTrack("santai"), step: 0 });
+  assert.equal(stepSecondsAt("santai", 127), stepSecondsAt(boundary.trackId, boundary.step));
 
-  // Step duration follows the bar's tempo.
-  assert.ok(Math.abs(stepSecondsAt("santai", 0) - 60 / (86 * 0.8) / 4) < 1e-9);
-  assert.ok(Math.abs(stepSecondsAt("santai", 2 * 16) - 60 / 86 / 4) < 1e-9);
-  assert.ok(Math.abs(stepSecondsAt("ceria", 0) - 60 / (112 * 0.8) / 4) < 1e-9);
+  // Both tracks are 8-bar loops: full cycle is 16 bars * 16 steps at 96 BPM = 40s.
+  let cursor = { trackId: "santai", step: 0 };
+  let steps = 0;
+  do {
+    cursor = nextPlaylistStep(cursor.trackId, cursor.step);
+    steps += 1;
+  } while (!(cursor.trackId === "santai" && cursor.step === 0));
+  assert.equal(steps, 16 * 16);
+  assert.ok(Math.abs(steps * expectedStep - 40) < 1e-9, "one full playlist cycle is 40s");
 });
 
 test("bgm volume control persists and updates the live master gain", async () => {
