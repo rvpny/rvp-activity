@@ -1,12 +1,12 @@
 # RVP Board — Discord Activity
 
-Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Empat Sejajar** (connect-four duel), and **Kata Rahasia** (word-guess party). Server is authoritative.
+Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Empat Sejajar** (connect-four duel), **Kata Rahasia** (word-guess party), **Barrier** (pawn duel), and **Box & Dot** (classic Dots and Boxes). Server is authoritative.
 
 ## Home / game chooser
-- On launch, pick SET, Yahtzee, Empat Sejajar, or Kata Rahasia; each game has its own screen and WS room state
+- On launch, pick SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, or Box & Dot; each game has its own screen and WS room state
 - Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room (leaving an active Empat Sejajar seat forfeits)
 - Brand/HUD and page title follow the selected game
-- Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress; it is a playlist: each track (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop, both original) plays its full 8-bar loop and then the next one takes over. Both tracks share one constant tempo (96 BPM), so switching tracks never changes speed — only harmony, melody and drum pattern differ. Header controls: volume slider 0-100 (default 70) and a speaker icon button that mutes/unmutes music + sound effects (slash icon when muted). Speaker waves follow the volume (0 = none, 1/2/3 waves for low/mid/high). Volume persists in `localStorage`
+- Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress and follows the screen: **lobby/home** plays the playlist (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop; each plays its full 8-bar loop then hands over to the next), **in-game** (all games while `playing`) plays one shared driving loop (`Fokus`), and **finish** plays one shared warm end loop (`Penutup`) for both winner and loser. All tracks share one constant tempo (96 BPM), so scene/track switches never change speed. The winner also hears a one-shot crowd cheer + fanfare (`playCheer`) on top of the finish music; the loser gets the same finish music without the cheer. Header controls: volume slider 0-100 (default 70) and a speaker icon button that mutes/unmutes music + sound effects (slash icon when muted). Speaker waves follow the volume (0 = none, 1/2/3 waves for low/mid/high). Volume persists in `localStorage`
 - SFX: button clicks and win/lose sounds are boosted over the music so they stay clear at any BGM volume
 
 ## SET
@@ -46,6 +46,39 @@ Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based
 - **Scoring**: first correct guess reveals the answer and earns **+10** for that player; each player gets max **3 wrong guesses per round**, reset each round. Timeout reveals the answer with no points.
 - **Result**: highest total wins, ties supported; host can start **Main lagi** (scores reset, connected players rejoin). State lives in server memory only (rooms pruned LRU); the secret answer is never sent while guessing.
 - **Word pack**: 100+ Indonesian words/categories/clues in `server/src/game/kata-words.js`; override with `KATA_WORDS_JSON` (JSON array of `{word, category, clue}` or plain words) for tests/custom packs.
+
+## Barrier
+- **Pawn duel board**: 2 players (or 1 player + bot when solo) race to reach the opponent's back row. Host moves first.
+- **Board sizes**: choose **Cepat** (7×7, 6 walls each) or **Klasik** (9×9, 10 walls each) in the lobby before starting. Mode cannot change mid-round.
+- **Each turn**: either **move** 1 step orthogonally, or **place** one 2-cell wall on a groove between cells. Walls cannot cross or overlap, and neither pawn may be blocked from its goal (server validates via BFS pathfinding).
+- **Jumping**: if the opponent is directly ahead and the cell behind them is free, jump over them; otherwise jump diagonally left or right.
+- **Win**: first to place your pawn on the opponent's home row wins.
+- **Bot opponent**: only available when you are alone in the room. Host adds one bot at **Mudah / Sedang / Sulit** in the lobby. With 2+ humans, the bot slot is hidden — humans play each other.
+  - *Mudah*: random legal move, 75% chance to move rather than place a wall.
+  - *Sedang*: greedy BFS — prefers moves that shorten own distance to goal while blocking opponent's path; top-16 wall placements considered.
+  - *Sulit*: shallow minimax (2-ply) with move and wall evaluation.
+- **Disconnects**: a seated player who disconnects or switches game mid-match forfeits; opponent wins.
+- **Result**: overlay shows winner, reason (reach/forfeit), and duration; host can start **Main lagi** (bot kept) or **Kembali ke Lobby**. State lives in server memory only (rooms pruned LRU).
+- Bot moves run server-side paced by `BR_BOT_DELAY_MS` (default 600ms, clamped 0-5000).
+
+
+
+## Box & Dot
+- **Classic Dots and Boxes**: draw one line between two adjacent dots per turn. Drawing the 4th side of a 1×1 box claims that box and you move again (chain as many boxes as you can close). When every edge is drawn, the player with the most boxes wins; a tie is a draw (possible on even box counts).
+- **Board modes** (host picks in the lobby, locked during a round):
+  - *Kecil*: 3×3 boxes (4×4 dots) — 2 players.
+  - *Sedang* (default): 4×4 boxes (5×5 dots) — 2 players.
+  - *Besar*: 5×5 boxes (6×6 dots) — 2 players.
+  - *Trio*: 6×6 boxes (7×7 dots) — exactly 3 players.
+  - *Pesta*: 8×8 boxes (9×9 dots) — 3–4 players.
+- **Turn order**: host moves first; turns rotate through all seated players (2–4). Seats are filled from connected humans up to the mode max; extras are spectators.
+- **Bot opponent**: only for 2-player modes when you are alone in the room; host adds one bot at **Mudah / Sedang / Sulit** in the lobby (mode Trio/Pesta disables the bot; switching to them drops it).
+  - *Mudah*: random legal edge.
+  - *Sedang*: takes any box it can close; otherwise picks the edge that creates the fewest 3-sided boxes for the opponent.
+  - *Sulit*: simulates greedy captures for itself and the opponent, prefers moves that score boxes and avoid gifting them; keeps chaining captures while available.
+- **Disconnects**: a seated player who disconnects or switches game mid-match forfeits; the remaining player(s) with the highest score win (tie = draw).
+- **Result**: overlay shows winner/draw, boxes, duration, and per-player scores; host can start **Main lagi** (bot kept) or **Kembali ke Lobby**. State lives in server memory only (rooms pruned LRU).
+- Bot moves run server-side paced by `BD_BOT_DELAY_MS` (default 600ms, clamped 0-5000).
 
 ## Run (local dev, PC + cloudflared)
 
@@ -113,7 +146,7 @@ node --test client/test/*.test.js
 
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.
-- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET, Yahtzee, Empat Sejajar, and Kata Rahasia share the key but are isolated by game.
-- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee, Empat Sejajar, and Kata Rahasia are in-memory only and reset on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` (Yahtzee, default 500ms) and `C4_BOT_DELAY_MS` (Empat Sejajar, default 600ms), clamped 0-5000, mainly for tests. Kata uses `KATA_ROUNDS`, `KATA_ROUND_MS`, `KATA_REVEAL_MS`, and `KATA_WORDS_JSON`.
+- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, and Box & Dot share the key but are isolated by game.
+- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, and Box & Dot are in-memory only and reset on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` (Yahtzee, default 500ms) and `C4_BOT_DELAY_MS` (Empat Sejajar, default 600ms), clamped 0-5000, mainly for tests. Kata uses `KATA_ROUNDS`, `KATA_ROUND_MS`, `KATA_REVEAL_MS`, and `KATA_WORDS_JSON`. Barrier uses `BR_BOT_DELAY_MS` and Box & Dot uses `BD_BOT_DELAY_MS` (both default 600ms, clamped 0-5000).
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
 - Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.

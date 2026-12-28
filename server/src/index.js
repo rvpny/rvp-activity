@@ -22,6 +22,24 @@ import {
 } from "./game/connect4.js";
 import { chooseBotMove } from "./game/connect4-bot.js";
 import { KataStore } from "./game/kata.js";
+import {
+  BarrierStore,
+  BR_BOT_ID,
+  BR_DIFFICULTIES,
+  BR_DEFAULT_BOT_DIFFICULTY,
+  BR_MODES,
+  BR_DEFAULT_MODE,
+} from "./game/barrier.js";
+import { chooseBotAction as chooseBarrierBotAction } from "./game/barrier-bot.js";
+import {
+  BdStore,
+  BD_BOT_ID,
+  BD_DIFFICULTIES,
+  BD_DEFAULT_BOT_DIFFICULTY,
+  BD_MODES,
+  BD_DEFAULT_MODE,
+} from "./game/boxdot.js";
+import { chooseBotAction as chooseBdBotAction } from "./game/boxdot-bot.js";
 import { openDb } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -32,6 +50,10 @@ const rawBotDelay = Number(process.env.YZ_BOT_DELAY_MS);
 const YZ_BOT_DELAY_MS = Number.isFinite(rawBotDelay) ? Math.min(5000, Math.max(0, rawBotDelay)) : 500;
 const rawC4Delay = Number(process.env.C4_BOT_DELAY_MS);
 const C4_BOT_DELAY_MS = Number.isFinite(rawC4Delay) ? Math.min(5000, Math.max(0, rawC4Delay)) : 600;
+const rawBrDelay = Number(process.env.BR_BOT_DELAY_MS);
+const BR_BOT_DELAY_MS = Number.isFinite(rawBrDelay) ? Math.min(5000, Math.max(0, rawBrDelay)) : 600;
+const rawBdDelay = Number(process.env.BD_BOT_DELAY_MS);
+const BD_BOT_DELAY_MS = Number.isFinite(rawBdDelay) ? Math.min(5000, Math.max(0, rawBdDelay)) : 600;
 
 const app = express();
 app.use(express.json());
@@ -56,6 +78,10 @@ const c4Rooms = new Connect4Store({ max: 100 });
 const c4BotTimers = new Map();
 const kataRooms = new KataStore({ max: 100 });
 const kataTimers = new Map();
+const barrierRooms = new BarrierStore({ max: 100 });
+const barrierBotTimers = new Map();
+const bdRooms = new BdStore({ max: 100 });
+const bdBotTimers = new Map();
 
 function persistRoom(room) {
   if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
@@ -124,14 +150,14 @@ app.get("/terms-of-service", (_req, res) => {
 </head>
 <body>
   <h1>Ketentuan Layanan (Terms of Service)</h1>
-  <p><strong>RVP Board</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, dan Kata Rahasia multiplayer berbasis server.</p>
+  <p><strong>RVP Board</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, dan Box &amp; Dot multiplayer berbasis server.</p>
   <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
 
   <h2>1. Penerimaan Ketentuan</h2>
   <p>Dengan membuka atau menggunakan aplikasi ini, Anda setuju dengan ketentuan layanan ini. Jika Anda tidak setuju, jangan gunakan aplikasi ini.</p>
 
   <h2>2. Deskripsi Layanan</h2>
-  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Di Empat Sejajar, dua pemain (atau satu pemain melawan bot) bergiliran menjatuhkan keping pada papan 7×6 hingga empat keping sejajar; pemain yang terputus dianggap kalah. Di Kata Rahasia, pemain menebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf dalam 5 ronde berbatas waktu; jawaban benar bernilai +10 poin dan maksimal 3 tebakan salah per ronde. Semua permainan divalidasi oleh server (server-authoritative).</p>
+  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Di Empat Sejajar, dua pemain (atau satu pemain melawan bot) bergiliran menjatuhkan keping pada papan 7×6 hingga empat keping sejajar; pemain yang terputus dianggap kalah. Di Kata Rahasia, pemain menebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf dalam 5 ronde berbatas waktu; jawaban benar bernilai +10 poin dan maksimal 3 tebakan salah per ronde. Di Barrier, dua pemain (atau satu pemain melawan bot saat sendirian) bergiliran memindahkan pion atau memasang penghalang pada papan 7×7 (mode Cepat, 6 penghalang) atau 9×9 (mode Klasik, 10 penghalang) hingga pion mencapai baris lawan; pemain yang terputus dianggap kalah. Di Box &amp; Dot (Dots and Boxes klasik), 2–4 pemain (atau satu pemain melawan bot pada mode 2 pemain) bergiliran menarik garis antar titik bersebelahan; menutup kotak 1×1 memberi poin dan giliran tambahan, dan pemain dengan kotak terbanyak saat papan penuh menang. Semua permainan divalidasi oleh server (server-authoritative).</p>
 
   <h2>3. Kelayakan Pengguna</h2>
   <p>Anda harus memiliki akun Discord yang aktif dan berusia minimal 13 tahun (atau usia minimum sesuai ketentuan Discord di wilayah Anda).</p>
@@ -144,7 +170,7 @@ app.get("/terms-of-service", (_req, res) => {
   </ul>
 
   <h2>5. Hak Kekayaan Intelektual</h2>
-  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing. Empat Sejajar dan Kata Rahasia adalah permainan orisinal RVP.</p>
+  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing. Empat Sejajar, Kata Rahasia, dan Barrier adalah permainan orisinal RVP. Box &amp; Dot adalah adaptasi digital dari permainan papan klasik Dots and Boxes.</p>
 
   <h2>6. Penolakan Jaminan</h2>
   <p>Aplikasi disediakan "sebagaimana adanya" tanpa jaminan apapun. Kami tidak jamin ketersediaan, kinerja, atau kelangsungan aplikasi kapan pun.</p>
@@ -200,7 +226,7 @@ app.get("/privacy-policy", (_req, res) => {
   <ul>
     <li>Skor SET, streak, dan waktu terbaik (best time) per ruangan</li>
     <li>Penggunaan hint harian (tanggal terakhir penggunaan hint)</li>
-    <li>Skor dan riwayat ronde Yahtzee, Empat Sejajar, dan Kata Rahasia hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
+    <li>Skor dan riwayat ronde Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, dan Box &amp; Dot hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
   </ul>
 
   <h2>2. Informasi yang TIDAK Kami Kumpulkan</h2>
@@ -292,6 +318,10 @@ const RATE_MS = {
   c4_start: 500, c4_again: 500, c4_lobby: 500, c4_drop: 150,
   c4_add_bot: 300, c4_remove_bot: 300,
   kata_start: 500, kata_again: 500, kata_guess: 150,
+  br_start: 500, br_again: 500, br_lobby: 500, br_mode: 200,
+  br_move: 120, br_wall: 120, br_add_bot: 300, br_remove_bot: 300,
+  bd_start: 500, bd_again: 500, bd_lobby: 500, bd_mode: 200,
+  bd_edge: 100, bd_add_bot: 300, bd_remove_bot: 300,
 };
 const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
@@ -306,7 +336,7 @@ function allowRate(ws, type) {
 }
 
 function clientGame(client) {
-  if (client.game === "yahtzee" || client.game === "connect4" || client.game === "kata") return client.game;
+  if (client.game === "yahtzee" || client.game === "connect4" || client.game === "kata" || client.game === "barrier" || client.game === "boxdot") return client.game;
   return "set";
 }
 
@@ -632,6 +662,413 @@ function handleConnect4Message(ws, msg) {
   }
 }
 
+function barrierUsers(roomId) {
+  const connected = connectedPlayers(roomId, "barrier");
+  const host = hostId(roomId, "barrier");
+  return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
+}
+
+function barrierRoundUsers(room) {
+  const [host, ...rest] = barrierUsers(room.id);
+  if (!host) return [...room.botPlayers(), ...rest];
+  return [host, ...room.botPlayers(), ...rest];
+}
+
+function barrierPresent(room) {
+  return [...connectedPlayers(room.id, "barrier"), ...room.botPlayers()];
+}
+
+function sendBarrierState(ws, room, extra = {}) {
+  safeSend(ws, {
+    ...room.snapshot(),
+    connected: barrierPresent(room),
+    hostId: hostId(room.id, "barrier"),
+    ...extra,
+  });
+}
+
+function barrierBroadcast(room, extra = {}, skip = null) {
+  const text = JSON.stringify({
+    ...room.snapshot(),
+    connected: barrierPresent(room),
+    hostId: hostId(room.id, "barrier"),
+    ...extra,
+  });
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "barrier") continue;
+    client.send(text);
+  }
+}
+
+function brError(ws, message) {
+  safeSend(ws, { type: "br_error", message });
+}
+
+function brResultNotice(room) {
+  if (!room.winner) return "";
+  return room.winner.reason === "forfeit"
+    ? `${room.winner.name} menang karena lawan terputus.`
+    : `${room.winner.name} mencapai sisi lawan dan menang!`;
+}
+
+function clearBrBotTimer(roomId) {
+  const timer = barrierBotTimers.get(roomId);
+  if (timer) {
+    clearTimeout(timer);
+    barrierBotTimers.delete(roomId);
+  }
+}
+
+function scheduleBrBotStep(roomId, delay = BR_BOT_DELAY_MS) {
+  clearBrBotTimer(roomId);
+  const timer = setTimeout(() => {
+    barrierBotTimers.delete(roomId);
+    runBrBotStep(roomId);
+  }, delay);
+  barrierBotTimers.set(roomId, timer);
+}
+
+function syncBrBotTimer(room) {
+  if (!room) return;
+  const current = room.currentPlayer();
+  const hasHumans = connectedPlayers(room.id, "barrier").length > 0;
+  if (room.phase !== "playing" || !current?.isBot || !hasHumans) {
+    clearBrBotTimer(room.id);
+    return;
+  }
+  if (barrierBotTimers.has(room.id)) return;
+  scheduleBrBotStep(room.id);
+}
+
+function runBrBotStep(roomId) {
+  const room = barrierRooms.peek(roomId);
+  if (!room || room.phase !== "playing") return;
+  const bot = room.currentPlayer();
+  if (!bot || !bot.isBot) return;
+  if (connectedPlayers(room.id, "barrier").length === 0) return;
+
+  const state = {
+    size: room.size,
+    seats: room.seats,
+    positions: room.positions,
+    walls: room.walls,
+    wallsLeft: room.wallsLeft,
+  };
+  const action = chooseBarrierBotAction(bot.difficulty, state, bot.id);
+  if (!action) {
+    barrierBroadcast(room);
+    return;
+  }
+  const res = action.type === "wall"
+    ? room.placeWall(bot.id, action.orient, action.r, action.c)
+    : room.move(bot.id, action.to);
+  if (!res.ok) {
+    barrierBroadcast(room);
+    return;
+  }
+  const notice = res.finished
+    ? brResultNotice(room)
+    : action.type === "wall"
+      ? `${bot.name} memasang penghalang.`
+      : `${bot.name} melangkah.`;
+  barrierBroadcast(room, { notice });
+  syncBrBotTimer(room);
+}
+
+function handleBarrierMessage(ws, msg) {
+  const room = barrierRooms.peek(ws.roomId);
+  if (!room) return;
+
+  if (msg.type === "br_mode") {
+    if (room.phase !== "lobby") return brError(ws, "Mode hanya bisa diganti di lobby.");
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa memilih mode.");
+    if (!allowRate(ws, "br_mode")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.setMode(String(msg.mode || ""));
+    if (!res.ok) return brError(ws, res.reason);
+    barrierBroadcast(room, { notice: `Mode ${BR_MODES[room.mode].label}: papan ${room.size}×${room.size}, ${BR_MODES[room.mode].walls} penghalang per pemain.` });
+    return;
+  }
+
+  if (msg.type === "br_add_bot") {
+    if (room.phase !== "lobby") return brError(ws, "Bot hanya bisa diatur di lobby.");
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa mengatur bot.");
+    if (!allowRate(ws, "br_add_bot")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    if (connectedPlayers(room.id, "barrier").length > 1) return brError(ws, "Bot hanya bisa dipakai saat kamu sendirian di room.");
+    const difficulty = String(msg.difficulty || BR_DEFAULT_BOT_DIFFICULTY);
+    if (!BR_DIFFICULTIES.includes(difficulty)) return brError(ws, "Kesulitan bot tidak dikenal.");
+    const res = room.setBot(difficulty);
+    if (!res.ok) return brError(ws, res.reason);
+    barrierBroadcast(room, { notice: `${res.bot.name} siap sebagai lawan bot.` });
+    return;
+  }
+
+  if (msg.type === "br_remove_bot") {
+    if (room.phase !== "lobby") return brError(ws, "Bot hanya bisa dihapus di lobby.");
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa menghapus bot.");
+    if (!allowRate(ws, "br_remove_bot")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.removeBot();
+    if (!res.ok) return brError(ws, res.reason);
+    barrierBroadcast(room, { notice: "Bot dihapus dari room." });
+    return;
+  }
+
+  if (msg.type === "br_start") {
+    if (room.phase !== "lobby") return brError(ws, "Game sudah berjalan.");
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa memulai.");
+    if (!allowRate(ws, "br_start")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.startGame(barrierRoundUsers(room));
+    if (!res.ok) return brError(ws, res.reason);
+    const first = room.currentPlayer();
+    barrierBroadcast(room, { notice: `Barrier dimulai! ${first?.name || "Pemain"} jalan pertama (${room.mode === "cepat" ? "Cepat" : "Klasik"}).` });
+    syncBrBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "br_move") {
+    if (!allowRate(ws, "br_move")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.move(ws.user.id, msg.to);
+    if (!res.ok) return brError(ws, res.reason);
+    const mover = room.players.get(ws.user.id);
+    barrierBroadcast(room, { notice: res.finished ? brResultNotice(room) : `${mover?.name || "Pemain"} melangkah.` });
+    syncBrBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "br_wall") {
+    if (!allowRate(ws, "br_wall")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.placeWall(ws.user.id, String(msg.orient || ""), msg.r, msg.c);
+    if (!res.ok) return brError(ws, res.reason);
+    const mover = room.players.get(ws.user.id);
+    barrierBroadcast(room, {
+      notice: `${mover?.name || "Pemain"} memasang penghalang (sisa ${room.wallsLeft[ws.user.id]}).`,
+    });
+    syncBrBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "br_again") {
+    if (room.phase !== "finished") return brError(ws, "Game belum selesai.");
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa memulai ronde baru.");
+    if (!allowRate(ws, "br_again")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.again(barrierRoundUsers(room));
+    if (!res.ok) return brError(ws, res.reason);
+    const first = room.currentPlayer();
+    barrierBroadcast(room, { notice: `Ronde baru dimulai! ${first?.name || "Pemain"} jalan pertama.` });
+    syncBrBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "br_lobby") {
+    if (room.phase === "lobby") return;
+    if (!isHost(ws)) return brError(ws, "Hanya host yang bisa kembali ke lobby.");
+    if (!allowRate(ws, "br_lobby")) return brError(ws, "Terlalu cepat. Coba lagi.");
+    room.toLobby();
+    barrierBroadcast(room, { notice: "Kembali ke lobby Barrier." });
+    syncBrBotTimer(room);
+  }
+}
+
+function bdUsers(roomId) {
+  const connected = connectedPlayers(roomId, "boxdot");
+  const host = hostId(roomId, "boxdot");
+  return connected.sort((a, b) => (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
+}
+
+function bdRoundUsers(room) {
+  const [host, ...rest] = bdUsers(room.id);
+  if (!host) return [...room.botPlayers(), ...rest];
+  return [host, ...room.botPlayers(), ...rest];
+}
+
+function bdPresent(room) {
+  return [...connectedPlayers(room.id, "boxdot"), ...room.botPlayers()];
+}
+
+function sendBdState(ws, room, extra = {}) {
+  safeSend(ws, {
+    ...room.snapshot(),
+    connected: bdPresent(room),
+    hostId: hostId(room.id, "boxdot"),
+    ...extra,
+  });
+}
+
+function bdBroadcast(room, extra = {}, skip = null) {
+  const text = JSON.stringify({
+    ...room.snapshot(),
+    connected: bdPresent(room),
+    hostId: hostId(room.id, "boxdot"),
+    ...extra,
+  });
+  for (const client of wss.clients) {
+    if (client === skip || client.readyState !== client.OPEN || client.roomId !== room.id || clientGame(client) !== "boxdot") continue;
+    client.send(text);
+  }
+}
+
+function bdError(ws, message) {
+  safeSend(ws, { type: "bd_error", message });
+}
+
+function bdResultNotice(room) {
+  if (room.draw) return "Semua kotak terisi — seri!";
+  if (!room.winner) return "";
+  return room.winner.reason === "forfeit"
+    ? `${room.winner.name} menang karena lawan terputus.`
+    : `${room.winner.name} menang dengan ${room.winner.score} kotak!`;
+}
+
+function clearBdBotTimer(roomId) {
+  const timer = bdBotTimers.get(roomId);
+  if (timer) {
+    clearTimeout(timer);
+    bdBotTimers.delete(roomId);
+  }
+}
+
+function scheduleBdBotStep(roomId, delay = BD_BOT_DELAY_MS) {
+  clearBdBotTimer(roomId);
+  const timer = setTimeout(() => {
+    bdBotTimers.delete(roomId);
+    runBdBotStep(roomId);
+  }, delay);
+  bdBotTimers.set(roomId, timer);
+}
+
+function syncBdBotTimer(room) {
+  if (!room) return;
+  const current = room.currentPlayer();
+  const hasHumans = connectedPlayers(room.id, "boxdot").length > 0;
+  if (room.phase !== "playing" || !current?.isBot || !hasHumans) {
+    clearBdBotTimer(room.id);
+    return;
+  }
+  if (bdBotTimers.has(room.id)) return;
+  scheduleBdBotStep(room.id);
+}
+
+function runBdBotStep(roomId) {
+  const room = bdRooms.peek(roomId);
+  if (!room || room.phase !== "playing") return;
+  const bot = room.currentPlayer();
+  if (!bot || !bot.isBot) return;
+  if (connectedPlayers(room.id, "boxdot").length === 0) return;
+
+  const state = {
+    size: room.size,
+    seats: room.seats,
+    hEdges: room.hEdges,
+    vEdges: room.vEdges,
+    boxes: room.boxes,
+    scores: room.scores,
+  };
+  const action = chooseBdBotAction(bot.difficulty, state, bot.id);
+  if (!action) {
+    bdBroadcast(room);
+    return;
+  }
+  const res = room.drawEdge(bot.id, action.orient, action.r, action.c);
+  if (!res.ok) {
+    bdBroadcast(room);
+    return;
+  }
+  const notice = res.finished
+    ? bdResultNotice(room)
+    : res.gained > 0
+      ? `${bot.name} menutup ${res.gained} kotak dan jalan lagi.`
+      : `${bot.name} menarik garis.`;
+  bdBroadcast(room, { notice });
+  syncBdBotTimer(room);
+}
+
+function handleBdMessage(ws, msg) {
+  const room = bdRooms.peek(ws.roomId);
+  if (!room) return;
+
+  if (msg.type === "bd_mode") {
+    if (room.phase !== "lobby") return bdError(ws, "Mode hanya bisa diganti di lobby.");
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa memilih mode.");
+    if (!allowRate(ws, "bd_mode")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.setMode(String(msg.mode || ""));
+    if (!res.ok) return bdError(ws, res.reason);
+    const cfg = BD_MODES[room.mode];
+    bdBroadcast(room, { notice: `Mode ${cfg.label}: ${cfg.boxes}×${cfg.boxes} kotak (${room.size}×${room.size} titik), ${cfg.minPlayers === cfg.maxPlayers ? cfg.minPlayers : `${cfg.minPlayers}-${cfg.maxPlayers}`} pemain.` });
+    return;
+  }
+
+  if (msg.type === "bd_add_bot") {
+    if (room.phase !== "lobby") return bdError(ws, "Bot hanya bisa diatur di lobby.");
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa mengatur bot.");
+    if (!allowRate(ws, "bd_add_bot")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    if (connectedPlayers(room.id, "boxdot").length > 1) return bdError(ws, "Bot hanya bisa dipakai saat kamu sendirian di room.");
+    if (BD_MODES[room.mode].minPlayers > 2) return bdError(ws, "Bot hanya bisa dipakai di mode 2 pemain.");
+    const difficulty = String(msg.difficulty || BD_DEFAULT_BOT_DIFFICULTY);
+    if (!BD_DIFFICULTIES.includes(difficulty)) return bdError(ws, "Kesulitan bot tidak dikenal.");
+    const res = room.setBot(difficulty);
+    if (!res.ok) return bdError(ws, res.reason);
+    bdBroadcast(room, { notice: `${res.bot.name} siap sebagai lawan bot.` });
+    return;
+  }
+
+  if (msg.type === "bd_remove_bot") {
+    if (room.phase !== "lobby") return bdError(ws, "Bot hanya bisa dihapus di lobby.");
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa menghapus bot.");
+    if (!allowRate(ws, "bd_remove_bot")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.removeBot();
+    if (!res.ok) return bdError(ws, res.reason);
+    bdBroadcast(room, { notice: "Bot dihapus dari room." });
+    return;
+  }
+
+  if (msg.type === "bd_start") {
+    if (room.phase !== "lobby") return bdError(ws, "Game sudah berjalan.");
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa memulai.");
+    if (!allowRate(ws, "bd_start")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.startGame(bdRoundUsers(room));
+    if (!res.ok) return bdError(ws, res.reason);
+    const first = room.currentPlayer();
+    bdBroadcast(room, { notice: `Box & Dot dimulai! ${first?.name || "Pemain"} jalan pertama (${BD_MODES[room.mode].label} ${BD_MODES[room.mode].boxes}×${BD_MODES[room.mode].boxes} kotak).` });
+    syncBdBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "bd_edge") {
+    if (!allowRate(ws, "bd_edge")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.drawEdge(ws.user.id, String(msg.orient || ""), msg.r, msg.c);
+    if (!res.ok) return bdError(ws, res.reason);
+    const mover = room.players.get(ws.user.id);
+    const notice = res.finished
+      ? bdResultNotice(room)
+      : res.gained > 0
+        ? `${mover?.name || "Pemain"} menutup ${res.gained} kotak dan jalan lagi.`
+        : `${mover?.name || "Pemain"} menarik garis.`;
+    bdBroadcast(room, { notice });
+    syncBdBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "bd_again") {
+    if (room.phase !== "finished") return bdError(ws, "Game belum selesai.");
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa memulai ronde baru.");
+    if (!allowRate(ws, "bd_again")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    const res = room.again(bdRoundUsers(room));
+    if (!res.ok) return bdError(ws, res.reason);
+    const first = room.currentPlayer();
+    bdBroadcast(room, { notice: `Ronde baru dimulai! ${first?.name || "Pemain"} jalan pertama.` });
+    syncBdBotTimer(room);
+    return;
+  }
+
+  if (msg.type === "bd_lobby") {
+    if (room.phase === "lobby") return;
+    if (!isHost(ws)) return bdError(ws, "Hanya host yang bisa kembali ke lobby.");
+    if (!allowRate(ws, "bd_lobby")) return bdError(ws, "Terlalu cepat. Coba lagi.");
+    room.toLobby();
+    bdBroadcast(room, { notice: "Kembali ke lobby Box & Dot." });
+    syncBdBotTimer(room);
+  }
+}
+
 function kataUsers(roomId) {
   const connected = connectedPlayers(roomId, "kata");
   const host = hostId(roomId, "kata");
@@ -884,7 +1321,7 @@ wss.on("connection", (ws) => {
     if (msg.type === "hello") {
       // Discord Activity instance groups players; local dev falls back to one room.
       const roomKey = cleanRoomKey(msg.room);
-      const game = ["yahtzee", "connect4", "kata"].includes(msg.game) ? msg.game : "set";
+      const game = ["yahtzee", "connect4", "kata", "barrier", "boxdot"].includes(msg.game) ? msg.game : "set";
       const sharedRoomId = roomKey;
       const oldRoomId = ws.roomId;
       const oldGame = clientGame(ws);
@@ -893,7 +1330,7 @@ wss.on("connection", (ws) => {
       ws.roomId = roomKey;
       ws.sharedRoomId = sharedRoomId;
       let id = String(msg.user?.id || ws.user.id).slice(0, 64);
-      if (!id || id === BOT_ID || id === C4_BOT_ID) id = "user-" + Math.random().toString(36).slice(2, 8);
+      if (!id || id === BOT_ID || id === C4_BOT_ID || id === BR_BOT_ID || id === BD_BOT_ID) id = "user-" + Math.random().toString(36).slice(2, 8);
       const name = String(msg.user?.name || "Player").slice(0, 32);
       ws.user = { id, name };
       if (oldRoomId && (oldRoomId !== roomKey || oldGame !== game)) {
@@ -917,6 +1354,28 @@ wss.on("connection", (ws) => {
         } else if (oldGame === "kata") {
           const old = kataRooms.peek(oldRoomId);
           if (old) kataBroadcast(old);
+        } else if (oldGame === "barrier") {
+          const old = barrierRooms.peek(oldRoomId);
+          if (old) {
+            const extra = {};
+            if (old.phase === "playing" && oldUserId) {
+              const fres = old.forfeit(oldUserId);
+              if (fres.ok) extra.notice = brResultNotice(old);
+            }
+            barrierBroadcast(old, extra);
+            syncBrBotTimer(old);
+          }
+        } else if (oldGame === "boxdot") {
+          const old = bdRooms.peek(oldRoomId);
+          if (old) {
+            const extra = {};
+            if (old.phase === "playing" && oldUserId) {
+              const fres = old.forfeit(oldUserId);
+              if (fres.ok) extra.notice = bdResultNotice(old);
+            }
+            bdBroadcast(old, extra);
+            syncBdBotTimer(old);
+          }
         } else broadcastPlayers(oldRoomId);
       }
 
@@ -944,6 +1403,32 @@ wss.on("connection", (ws) => {
         sendConnect4State(ws, c4Room, { notice });
         connect4Broadcast(c4Room, { notice: `${name} bergabung.` }, ws);
         syncC4BotTimer(c4Room);
+        return;
+      }
+
+      if (game === "barrier") {
+        const brRoom = barrierRooms.get(roomKey);
+        const notice = brRoom.phase === "lobby"
+          ? "Pilih mode dan lawan, lalu host mulai Barrier."
+          : brRoom.phase === "playing"
+            ? "Game Barrier sedang berjalan."
+            : "Game selesai. Host bisa main lagi atau kembali ke lobby.";
+        sendBarrierState(ws, brRoom, { notice });
+        barrierBroadcast(brRoom, { notice: `${name} bergabung.` }, ws);
+        syncBrBotTimer(brRoom);
+        return;
+      }
+
+      if (game === "boxdot") {
+        const bdRoom = bdRooms.get(roomKey);
+        const notice = bdRoom.phase === "lobby"
+          ? "Pilih mode dan lawan, lalu host mulai Box & Dot."
+          : bdRoom.phase === "playing"
+            ? "Game Box & Dot sedang berjalan."
+            : "Game selesai. Host bisa main lagi atau kembali ke lobby.";
+        sendBdState(ws, bdRoom, { notice });
+        bdBroadcast(bdRoom, { notice: `${name} bergabung.` }, ws);
+        syncBdBotTimer(bdRoom);
         return;
       }
 
@@ -981,6 +1466,14 @@ wss.on("connection", (ws) => {
     }
     if (clientGame(ws) === "kata") {
       handleKataMessage(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "barrier") {
+      handleBarrierMessage(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "boxdot") {
+      handleBdMessage(ws, msg);
       return;
     }
 
@@ -1157,6 +1650,30 @@ wss.on("connection", (ws) => {
       const room = kataRooms.peek(ws.roomId);
       if (!room) return;
       kataBroadcast(room);
+      return;
+    }
+    if (clientGame(ws) === "barrier") {
+      const room = barrierRooms.peek(ws.roomId);
+      if (!room) return;
+      const extra = {};
+      if (room.phase === "playing") {
+        const res = room.forfeit(ws.user.id);
+        if (res.ok) extra.notice = brResultNotice(room);
+      }
+      barrierBroadcast(room, extra);
+      syncBrBotTimer(room);
+      return;
+    }
+    if (clientGame(ws) === "boxdot") {
+      const room = bdRooms.peek(ws.roomId);
+      if (!room) return;
+      const extra = {};
+      if (room.phase === "playing") {
+        const res = room.forfeit(ws.user.id);
+        if (res.ok) extra.notice = bdResultNotice(room);
+      }
+      bdBroadcast(room, extra);
+      syncBdBotTimer(room);
       return;
     }
     broadcastPlayers(ws.roomId);

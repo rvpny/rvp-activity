@@ -82,6 +82,68 @@ const RAW_TRACKS = {
     hat: [2, 4, 6, 10, 12, 14],
     layers: { pad: 0.014, bass: 0.06, melody: 0.06, kick: 0.11, clap: 0.028, hat: 0.011, melodyDur: 0.26 },
   },
+  // Original tense in-game drive: Am | Am | F | G | Am | F | Dm | Em
+  fokus: {
+    id: "fokus",
+    label: "Fokus",
+    bpm: BGM_BPM,
+    bars: [
+      { bass: 110.0, tones: [220.0, 261.63, 329.63, 440.0] },
+      { bass: 110.0, tones: [220.0, 261.63, 329.63, 440.0] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 349.23] },
+      { bass: 98.0, tones: [196.0, 246.94, 293.66, 392.0] },
+      { bass: 110.0, tones: [220.0, 261.63, 329.63, 440.0] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 349.23] },
+      { bass: 73.42, tones: [146.83, 174.61, 220.0, 293.66] },
+      { bass: 82.41, tones: [164.81, 196.0, 246.94, 329.63] },
+    ],
+    melody: [
+      [[0, "E5"], [2, "A5"], [4, "G5"], [6, "E5"], [8, "C5"], [10, "E5"], [12, "D5"], [14, "E5"]],
+      [[0, "A5"], [2, "C6"], [4, "A5"], [6, "E5"], [8, "A5"], [10, "G5"], [12, "E5"]],
+      [[0, "F5"], [2, "A5"], [4, "G5"], [6, "F5"], [8, "C5"], [10, "F5"], [12, "E5"]],
+      [[0, "D5"], [2, "G5"], [4, "F5"], [6, "D5"], [8, "B4"], [10, "D5"], [12, "G5"]],
+      [[0, "E5"], [2, "A5"], [4, "C6"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "A5"]],
+      [[0, "A5"], [2, "G5"], [4, "F5"], [6, "C5"], [8, "F5"], [10, "G5"], [12, "A5"]],
+      [[0, "D5"], [2, "F5"], [4, "A5"], [6, "F5"], [8, "D5"], [10, "E5"], [12, "F5"]],
+      [[0, "E5"], [2, "G5"], [4, "B4"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "E5"], [14, "G5"]],
+    ],
+    bassSteps: { 0: [1, 0.28], 3: [0.5, 0.2], 6: [1, 0.28], 8: [1, 0.28], 11: [0.5, 0.2], 14: [1, 0.24] },
+    kick: [0, 3, 8, 10, 12],
+    clap: [4, 12],
+    hat: [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15],
+    layers: { pad: 0.015, bass: 0.07, melody: 0.06, kick: 0.13, clap: 0.032, hat: 0.016, melodyDur: 0.22 },
+  },
+  // Original warm resolved end-of-game loop (winner and loser share it): C | Am | F | G | C | Em | F | G
+  akhir: {
+    id: "akhir",
+    label: "Penutup",
+    bpm: BGM_BPM,
+    bars: [
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 523.25] },
+      { bass: 110.0, tones: [220.0, 261.63, 329.63, 392.0] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 349.23] },
+      { bass: 98.0, tones: [196.0, 246.94, 293.66, 392.0] },
+      { bass: 130.81, tones: [261.63, 329.63, 392.0, 523.25] },
+      { bass: 82.41, tones: [164.81, 196.0, 246.94, 329.63] },
+      { bass: 87.31, tones: [174.61, 220.0, 261.63, 349.23] },
+      { bass: 98.0, tones: [196.0, 246.94, 293.66, 392.0] },
+    ],
+    melody: [
+      [[0, "C5"], [2, "E5"], [4, "G5"], [6, "E5"], [8, "G5"], [10, "A5"], [12, "G5"]],
+      [[0, "E5"], [2, "A5"], [4, "G5"], [6, "E5"], [8, "C5"], [10, "E5"], [12, "D5"]],
+      [[0, "F5"], [2, "A5"], [4, "G5"], [6, "F5"], [8, "A5"], [10, "C6"], [12, "A5"]],
+      [[0, "G5"], [2, "B4"], [4, "D5"], [6, "G5"], [8, "F5"], [10, "E5"], [12, "D5"]],
+      [[0, "C5"], [2, "E5"], [4, "G5"], [6, "C6"], [8, "B4"], [10, "A5"], [12, "G5"]],
+      [[0, "E5"], [2, "G5"], [4, "B4"], [6, "G5"], [8, "E5"], [10, "D5"], [12, "E5"]],
+      [[0, "F5"], [2, "A5"], [4, "C6"], [6, "A5"], [8, "G5"], [10, "F5"], [12, "A5"]],
+      [[0, "G5"], [2, "B4"], [4, "D5"], [6, "G5"], [8, "C5"], [10, "E5"], [12, "C5"], [14, "E5"]],
+    ],
+    bassSteps: { 0: [1, 0.4], 6: [1, 0.28], 12: [1.5, 0.26] },
+    kick: [0, 8],
+    clap: [4, 12],
+    hat: [2, 6, 10, 14],
+    layers: { pad: 0.018, bass: 0.06, melody: 0.055, kick: 0.09, clap: 0.022, hat: 0.01, melodyDur: 0.34 },
+  },
 };
 
 function buildTrack(raw) {
@@ -100,6 +162,8 @@ function buildTrack(raw) {
 
 const TRACKS = Object.fromEntries(Object.entries(RAW_TRACKS).map(([id, raw]) => [id, buildTrack(raw)]));
 const TRACK_IDS = BGM_TRACKS.map((track) => track.id);
+// lobby = the Santai/Ceria playlist; game = one shared in-game loop; finish = one end loop.
+export const BGM_SCENES = { lobby: TRACK_IDS[0], ingame: "fokus", finish: "akhir" };
 
 // Playlist order: each track plays its full loop once, then the next one takes over.
 export function nextBgmTrack(id) {
@@ -168,12 +232,32 @@ let unlocked = false;
 let noiseCtx = null;
 let noiseBuffer = null;
 let trackId = TRACK_IDS[0];
+let scene = "lobby";
 let volume = loadVolume();
+
+function sceneTrack(name) {
+  return BGM_SCENES[name] || BGM_SCENES.lobby;
+}
+
+export function getBgmScene() {
+  return scene;
+}
+
+// Switch music context: lobby playlist, shared in-game loop, or end-of-game loop.
+export function setBgmScene(name) {
+  if (!BGM_SCENES[name] || name === scene) return scene;
+  scene = name;
+  trackId = sceneTrack(scene);
+  step = 0;
+  mark();
+  return scene;
+}
 
 function mark() {
   if (typeof document !== "undefined" && document.documentElement) {
     document.documentElement.dataset.bgm = running ? "on" : "off";
     document.documentElement.dataset.bgmTrack = trackId;
+    document.documentElement.dataset.bgmScene = scene;
     document.documentElement.dataset.bgmBpm = String(BGM_BPM);
   }
 }
@@ -270,10 +354,13 @@ function schedule() {
     try { playStep(track, step, nextTime); } catch { /* keep the beat alive */ }
     const next = nextPlaylistStep(trackId, step);
     if (next.trackId !== trackId) {
-      trackId = next.trackId;
+      // Lobby walks the playlist; in-game and finish loops repeat their own track.
+      trackId = scene === "lobby" ? next.trackId : trackId;
+      step = scene === "lobby" ? next.step : 0;
       mark();
+    } else {
+      step = next.step;
     }
-    step = next.step;
     nextTime += stepSecondsAt();
   }
 }
@@ -312,7 +399,7 @@ export function startBgm() {
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
     master.gain.exponentialRampToValueAtTime(masterGain(volume), ctx.currentTime + 0.6);
     master.connect(ctx.destination);
-    trackId = TRACK_IDS[0];
+    trackId = sceneTrack(scene);
     step = 0;
     nextTime = ctx.currentTime + 0.08;
     running = true;
@@ -349,6 +436,65 @@ export function stopBgm() {
   mark();
 }
 
+// Winner-only cheer ("horee"): crowd noise swell + short rising fanfare.
+export function playCheer() {
+  if (isMuted()) return;
+  try {
+    const context = getAudioContext();
+    if (!context) return;
+    const start = context.currentTime + 0.02;
+    const buffer = getNoise(context);
+    if (buffer && typeof context.createBufferSource === "function" && typeof context.createBiquadFilter === "function") {
+      const layers = [
+        { from: 700, to: 1400, peak: 0.1, dur: 1.15, at: 0 },
+        { from: 1000, to: 1900, peak: 0.07, dur: 1.35, at: 0.12 },
+      ];
+      for (const l of layers) {
+        const t = start + l.at;
+        const src = context.createBufferSource();
+        const filter = context.createBiquadFilter();
+        const gain = context.createGain();
+        src.buffer = buffer;
+        try { src.loop = true; } catch { /* mock context */ }
+        filter.type = "bandpass";
+        try { filter.Q.setValueAtTime(1.1, t); } catch { /* ignore */ }
+        const riseEnd = l.dur * 0.45;
+        for (let k = 0; k <= 4; k += 1) {
+          filter.frequency.setValueAtTime(l.from + ((l.to - l.from) * k) / 4, t + (riseEnd * k) / 4);
+        }
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(l.peak, t + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + l.dur);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(context.destination);
+        src.start(t);
+        src.stop(t + l.dur + 0.05);
+        src.onended = () => { src.disconnect(); filter.disconnect(); gain.disconnect(); };
+      }
+    }
+    const fanfare = [
+      [0, 523.25, 0.12], [0.12, 659.25, 0.12], [0.24, 783.99, 0.12],
+      [0.36, 1046.5, 0.42], [0.36, 1318.51, 0.42],
+    ];
+    for (const [offset, freq, dur] of fanfare) {
+      const t = start + offset;
+      const osc = context.createOscillator();
+      const gain = context.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.085, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+    }
+  } catch { /* cheer is optional */ }
+}
+
 export function unlockBgm() {
   unlocked = true;
   startBgm();
@@ -365,6 +511,8 @@ export function __resetBgmForTest() {
   unlocked = false;
   noiseCtx = null;
   noiseBuffer = null;
+  scene = "lobby";
   trackId = TRACK_IDS[0];
+  step = 0;
   volume = loadVolume();
 }

@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { __resetAudioForTest, setMuted } from "../src/sfx.js";
 import {
-  BGM_TRACKS, DEFAULT_BGM_VOLUME, __resetBgmForTest, getBgmTrack, getBgmVolume,
-  initBgm, nextBgmTrack, nextPlaylistStep, setBgmVolume, startBgm, stopBgm, unlockBgm,
+  BGM_TRACKS, DEFAULT_BGM_VOLUME, __resetBgmForTest, getBgmScene, getBgmTrack, getBgmVolume,
+  initBgm, nextBgmTrack, nextPlaylistStep, playCheer, setBgmScene, setBgmVolume, startBgm, stopBgm, unlockBgm,
 } from "../src/bgm.js";
 
 function makeFakeAudioContext(created) {
@@ -226,6 +226,45 @@ test("bgm volume control persists and updates the live master gain", async () =>
     globalThis.window = originalWindow;
     if (originalLocalStorage === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("bgm scenes: lobby playlist, shared in-game loop, and finish loop", () => {
+  const originalWindow = globalThis.window;
+  const created = { count: 0, last: null };
+  try {
+    __resetAudioForTest();
+    __resetBgmForTest();
+    setMuted(false);
+    globalThis.window = { AudioContext: makeFakeAudioContext(created), addEventListener() {} };
+    assert.equal(getBgmScene(), "lobby");
+    assert.equal(getBgmTrack(), "santai");
+    assert.deepEqual(BGM_TRACKS.map((t) => t.id), ["santai", "ceria"], "lobby playlist stays the two chill tracks");
+
+    initBgm();
+    unlockBgm();
+    setBgmScene("ingame");
+    assert.equal(getBgmScene(), "ingame");
+    assert.equal(getBgmTrack(), "fokus");
+    setBgmScene("finish");
+    assert.equal(getBgmTrack(), "akhir");
+    setBgmScene("bogus");
+    assert.equal(getBgmScene(), "finish", "unknown scene is ignored");
+    setBgmScene("lobby");
+    assert.equal(getBgmTrack(), "santai");
+
+    const before = created.last.oscCount;
+    assert.doesNotThrow(() => playCheer());
+    assert.ok(created.last.oscCount > before, "winner cheer plays tones");
+
+    __resetBgmForTest();
+    assert.equal(getBgmScene(), "lobby", "reset returns to lobby scene");
+    assert.equal(getBgmTrack(), "santai");
+  } finally {
+    __resetBgmForTest();
+    __resetAudioForTest();
+    setMuted(false);
+    globalThis.window = originalWindow;
   }
 });
 

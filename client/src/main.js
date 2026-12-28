@@ -2,10 +2,12 @@ import "./style.css";
 import { DiscordSDK } from "@discord/embedded-app-sdk";
 import { Board, CARD_KEYS } from "./board.js";
 import { isMuted, playSfx, toggleMuted } from "./sfx.js";
-import { getBgmVolume, initBgm, setBgmVolume, startBgm, stopBgm } from "./bgm.js";
+import { getBgmVolume, initBgm, playCheer, setBgmScene, setBgmVolume, startBgm, stopBgm } from "./bgm.js";
 import { YahtzeeView } from "./yahtzee.js";
 import { Connect4View } from "./connect4.js";
 import { KataView } from "./kata.js";
+import { BarrierView } from "./barrier.js";
+import { BdView } from "./boxdot.js";
 
 const statusEl = document.getElementById("status");
 const homeEl = document.getElementById("home");
@@ -13,6 +15,8 @@ const setViewEl = document.getElementById("set-view");
 const yahtzeeViewEl = document.getElementById("yahtzee-view");
 const connect4ViewEl = document.getElementById("connect4-view");
 const kataViewEl = document.getElementById("kata-view");
+const barrierViewEl = document.getElementById("barrier-view");
+const boxdotViewEl = document.getElementById("boxdot-view");
 const setHudEl = document.getElementById("set-hud");
 const homeBtn = document.getElementById("home-btn");
 const pickSetBtn = document.getElementById("pick-set");
@@ -107,21 +111,49 @@ function sendC4(msg) {
 function sendKata(msg) {
   return currentGame === "kata" && send(msg);
 }
+function sendBr(msg) {
+  return currentGame === "barrier" && send(msg);
+}
+function sendBd(msg) {
+  return currentGame === "boxdot" && send(msg);
+}
+
+function celebrateWin() {
+  burstConfetti();
+  playCheer();
+}
+
+// Lobby playlist on home/lobby screens, shared in-game loop while playing, end loop when finished.
+function syncBgmScene(phase, finished = false) {
+  if (finished || phase === "finished") setBgmScene("finish");
+  else if (phase === "playing") setBgmScene("ingame");
+  else setBgmScene("lobby");
+}
 
 const yzView = new YahtzeeView({
   send: sendYz,
   getMe: () => auth.user.id,
-  onCelebrate: burstConfetti,
+  onCelebrate: celebrateWin,
 });
 const c4View = new Connect4View({
   send: sendC4,
   getMe: () => auth.user.id,
-  onCelebrate: burstConfetti,
+  onCelebrate: celebrateWin,
 });
 const kataView = new KataView({
   send: sendKata,
   getMe: () => auth.user.id,
-  onCelebrate: burstConfetti,
+  onCelebrate: celebrateWin,
+});
+const barrierView = new BarrierView({
+  send: sendBr,
+  getMe: () => auth.user.id,
+  onCelebrate: celebrateWin,
+});
+const boxdotView = new BdView({
+  send: sendBd,
+  getMe: () => auth.user.id,
+  onCelebrate: celebrateWin,
 });
 
 function setScore(points) {
@@ -442,6 +474,8 @@ function setChrome(game) {
   yahtzeeViewEl.hidden = game !== "yahtzee";
   connect4ViewEl.hidden = game !== "connect4";
   kataViewEl.hidden = game !== "kata";
+  barrierViewEl.hidden = game !== "barrier";
+  boxdotViewEl.hidden = game !== "boxdot";
   setHudEl.hidden = game !== "set";
   homeBtn.hidden = game === null;
   if (game === "set") {
@@ -460,6 +494,14 @@ function setChrome(game) {
     brandEyebrow.textContent = "Discord Activity · Tebak Kata";
     brandBadge.textContent = "KATA";
     document.title = "RVP · Kata Rahasia";
+  } else if (game === "barrier") {
+    brandEyebrow.textContent = "Discord Activity · Duel Papan";
+    brandBadge.textContent = "BARRIER";
+    document.title = "RVP · Barrier";
+  } else if (game === "boxdot") {
+    brandEyebrow.textContent = "Discord Activity · Duel Papan";
+    brandBadge.textContent = "BOX & DOT";
+    document.title = "RVP · Box & Dot";
   } else {
     brandEyebrow.textContent = "Discord Activity · RVP Board";
     brandBadge.textContent = "BOARD";
@@ -480,9 +522,10 @@ function disconnectSocket() {
 }
 
 function openGame(game) {
-  if (!["set", "yahtzee", "connect4", "kata"].includes(game)) return;
+  if (!["set", "yahtzee", "connect4", "kata", "barrier", "boxdot"].includes(game)) return;
   disconnectSocket();
   currentGame = game;
+  setBgmScene("lobby");
   if (game === "set") {
     yzView.resetView();
     c4View.resetView();
@@ -503,11 +546,21 @@ function openGame(game) {
     c4View.resetView();
     setChrome("connect4");
     setStatus("Menghubungkan ke Empat Sejajar...", "info");
-  } else {
+  } else if (game === "kata") {
     if (phase === "playing") { closeResult(); setView("lobby"); }
     kataView.resetView();
     setChrome("kata");
     setStatus("Menghubungkan ke Kata Rahasia...", "info");
+  } else if (game === "barrier") {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    barrierView.resetView();
+    setChrome("barrier");
+    setStatus("Menghubungkan ke Barrier...", "info");
+  } else if (game === "boxdot") {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    boxdotView.resetView();
+    setChrome("boxdot");
+    setStatus("Menghubungkan ke Box & Dot...", "info");
   }
   connect();
 }
@@ -515,12 +568,15 @@ function openGame(game) {
 function goHome() {
   disconnectSocket();
   currentGame = null;
+  setBgmScene("lobby");
   closeResult();
   if (phase === "playing") setView("lobby");
   board.clearSelection();
   yzView.resetView();
   c4View.resetView();
   kataView.resetView();
+  barrierView.resetView();
+  boxdotView.resetView();
   setChrome(null);
   setStatus("Pilih game untuk mulai.", "info");
 }
@@ -602,6 +658,10 @@ pickSetBtn.addEventListener("click", () => openGame("set"));
 pickYahtzeeBtn.addEventListener("click", () => openGame("yahtzee"));
 pickConnect4Btn.addEventListener("click", () => openGame("connect4"));
 pickKataBtn.addEventListener("click", () => openGame("kata"));
+const pickBarrierBtn = document.getElementById("pick-barrier");
+pickBarrierBtn?.addEventListener("click", () => openGame("barrier"));
+const pickBoxdotBtn = document.getElementById("pick-boxdot");
+pickBoxdotBtn?.addEventListener("click", () => openGame("boxdot"));
 homeBtn.addEventListener("click", goHome);
 modeSelect.addEventListener("change", () => syncModeInfo(modeSelect.value));
 
@@ -663,6 +723,9 @@ function connect() {
     if (currentGame === "set") setStatus("Tersambung. Pilih Solo atau Multiplayer.", "good");
     else if (currentGame === "yahtzee") setStatus("Tersambung ke room Yahtzee.", "good");
     else if (currentGame === "connect4") setStatus("Tersambung ke room Empat Sejajar.", "good");
+    else if (currentGame === "kata") setStatus("Tersambung ke room Kata Rahasia.", "good");
+    else if (currentGame === "barrier") setStatus("Tersambung ke room Barrier.", "good");
+    else if (currentGame === "boxdot") setStatus("Tersambung ke room Box & Dot.", "good");
     else setStatus("Tersambung ke room Kata Rahasia.", "good");
   });
   socket.addEventListener("close", () => {
@@ -688,6 +751,7 @@ function handle(msg) {
     }
     if (msg.game === "yahtzee") {
       if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
       yzView.handle(msg);
     }
     return;
@@ -699,6 +763,7 @@ function handle(msg) {
     }
     if (msg.game === "connect4") {
       if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
       c4View.handle(msg);
     }
     return;
@@ -710,7 +775,32 @@ function handle(msg) {
     }
     if (msg.game === "kata") {
       if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
       kataView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "barrier") {
+    if (msg.type === "br_error") {
+      setStatus(msg.message || "Aksi gagal.", "bad");
+      return;
+    }
+    if (msg.game === "barrier") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
+      barrierView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "boxdot") {
+    if (msg.type === "bd_error") {
+      setStatus(msg.message || "Aksi gagal.", "bad");
+      return;
+    }
+    if (msg.game === "boxdot") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
+      boxdotView.handle(msg);
     }
     return;
   }
@@ -727,12 +817,13 @@ function handle(msg) {
     const me = msg.you || (msg.players || []).find((p) => p.id === auth.user.id);
     setScore(me ? me.points : myScore);
     roundFinished = playing && !!msg.winner;
+    syncBgmScene(msg.phase, roundFinished);
 
     const winnerId = msg.winner ? msg.winner.id : null;
     if (winnerSoundReady && winnerId && winnerId !== lastWinnerId) {
       const won = winnerId === auth.user.id;
       playSfx(won ? "win" : "lose");
-      if (won) burstConfetti();
+      if (won) celebrateWin();
     }
     lastWinnerId = winnerId;
     winnerSoundReady = true;
@@ -888,6 +979,8 @@ async function start() {
   yzView.resetView();
   c4View.resetView();
   kataView.resetView();
+  barrierView.resetView();
+  boxdotView.resetView();
   setStatus(message, tone);
 }
 
