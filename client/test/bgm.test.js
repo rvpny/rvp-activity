@@ -148,6 +148,39 @@ test("bgm playlist plays each track once then switches to the next", () => {
   assert.deepEqual(cursor, { trackId: "ceria", step: 0 });
 });
 
+test("bgm three-phase structure: intro slower, groove target, bridge glides to next track", async () => {
+  const mod = await import("../src/bgm.js");
+  const { phaseForBar, bpmForBar, stepSecondsAt } = mod;
+  assert.equal(phaseForBar(0), "intro");
+  assert.equal(phaseForBar(1), "intro");
+  assert.equal(phaseForBar(2), "groove");
+  assert.equal(phaseForBar(5), "groove");
+  assert.equal(phaseForBar(6), "bridge");
+  assert.equal(phaseForBar(7), "bridge");
+
+  // Santai 86 BPM: intro bars slower, groove at 86, bridge rises toward ceria's low intro (112*0.8=89.6).
+  assert.ok(Math.abs(bpmForBar("santai", 0) - 86 * 0.8) < 1e-9);
+  assert.ok(Math.abs(bpmForBar("santai", 1) - 86 * 0.86) < 1e-9);
+  assert.ok(Math.abs(bpmForBar("santai", 2) - 86) < 1e-9);
+  assert.ok(Math.abs(bpmForBar("santai", 5) - 86) < 1e-9);
+  const s6 = bpmForBar("santai", 6);
+  const s7 = bpmForBar("santai", 7);
+  assert.ok(s6 < s7 && s7 < 89.6, `santai bridge should rise smoothly: 86 -> ${s6} -> ${s7} -> 89.6`);
+  assert.ok(s7 - s6 < 4, "no tempo jump within the bridge");
+  assert.ok(Math.abs(bpmForBar("ceria", 0) - 112 * 0.8) < 1e-9);
+
+  // Ceria -> Santai bridge comes down toward 86*0.8=68.8.
+  const c6 = bpmForBar("ceria", 6);
+  const c7 = bpmForBar("ceria", 7);
+  assert.ok(c7 < c6 && c6 < 112, `ceria bridge should fall smoothly: 112 -> ${c6} -> ${c7} -> 68.8`);
+  assert.ok(c6 - c7 < 27);
+
+  // Step duration follows the bar's tempo.
+  assert.ok(Math.abs(stepSecondsAt("santai", 0) - 60 / (86 * 0.8) / 4) < 1e-9);
+  assert.ok(Math.abs(stepSecondsAt("santai", 2 * 16) - 60 / 86 / 4) < 1e-9);
+  assert.ok(Math.abs(stepSecondsAt("ceria", 0) - 60 / (112 * 0.8) / 4) < 1e-9);
+});
+
 test("bgm volume control persists and updates the live master gain", async () => {
   const originalWindow = globalThis.window;
   const originalLocalStorage = globalThis.localStorage;

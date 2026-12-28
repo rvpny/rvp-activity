@@ -8,8 +8,17 @@ export const BGM_TRACKS = [
 export const DEFAULT_BGM_VOLUME = 70;
 const MAX_MASTER_GAIN = 0.8;
 const STORAGE_VOLUME = "rvp-bgm-volume";
+// Three-phase structure per track (8 bars each):
+//   intro  (bars 0-1): lighter bars, slower tempo
+//   groove (bars 2-5): full arrangement at the track tempo
+//   bridge (bars 6-7): tempo glides toward the next track's intro tempo, drum fill at the end
 const BAR_STEPS = 16;
 const LOOKAHEAD = 0.28;
+const INTRO_START_BAR = 0;
+const GROOVE_START_BAR = 2;
+const BRIDGE_START_BAR = 6;
+const INTRO_BPM_FACTOR = [0.80, 0.86];
+const BRIDGE_BPM_FACTOR = [0.45, 0.85];
 
 const NOTE = {
   C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08,
@@ -105,8 +114,36 @@ export function nextBgmTrack(id) {
   return index === -1 ? TRACK_IDS[0] : TRACK_IDS[(index + 1) % TRACK_IDS.length];
 }
 
+function getTrack(id) {
+  return TRACKS[id] || TRACKS[TRACK_IDS[0]];
+}
+
+export function phaseForBar(bar) {
+  if (bar < GROOVE_START_BAR) return "intro";
+  if (bar < BRIDGE_START_BAR) return "groove";
+  return "bridge";
+}
+
+// BPM of a bar; bridge bars interpolate toward the next track's first intro bar.
+export function bpmForBar(trackId, bar) {
+  const track = getTrack(trackId);
+  const totalBars = track.bars.length;
+  const b = Math.max(0, Math.min(totalBars - 1, bar));
+  if (b < GROOVE_START_BAR) return track.bpm * INTRO_BPM_FACTOR[b - INTRO_START_BAR];
+  if (b < BRIDGE_START_BAR) return track.bpm;
+  const next = getTrack(nextBgmTrack(track.id));
+  const target = next.bpm * INTRO_BPM_FACTOR[0];
+  const k = BRIDGE_BPM_FACTOR[Math.min(BRIDGE_BPM_FACTOR.length - 1, b - BRIDGE_START_BAR)];
+  return track.bpm + (target - track.bpm) * k;
+}
+
+export function stepSecondsAt(trackId, step) {
+  const bar = Math.floor(step / BAR_STEPS);
+  return 60 / bpmForBar(trackId, bar) / 4;
+}
+
 export function nextPlaylistStep(trackId, step) {
-  const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
+  const track = getTrack(trackId);
   if (step + 1 < track.totalSteps) return { trackId: track.id, step: step + 1 };
   return { trackId: nextBgmTrack(track.id), step: 0 };
 }
@@ -159,6 +196,8 @@ function mark() {
   if (typeof document !== "undefined" && document.documentElement) {
     document.documentElement.dataset.bgm = running ? "on" : "off";
     document.documentElement.dataset.bgmTrack = trackId;
+    document.documentElement.dataset.bgmPhase = phaseForBar(Math.floor(step / BAR_STEPS));
+    document.documentElement.dataset.bgmBpm = String(Math.round(bpmForBar(trackId, Math.floor(step / BAR_STEPS))));
   }
 }
 
@@ -214,30 +253,42 @@ function playStep(track, index, t) {
   const s = index % BAR_STEPS;
   const bar = track.bars[barIndex];
   const layers = track.layers;
+  const phase = phaseForBar(barIndex);
+  const barDur = stepSecondsAt(track.id, index) * BAR_STEPS;
+  const level = phase === "intro"
+    ? { pad: 0.9, bass: 0.85, melody: 0.72 }
+    : phase === "bridge"
+      ? { pad: 0.95, bass: 0.95, melody: 0.9 }
+      : { pad: 1, bass: 1, melody: 1 };
 
   if (s === 0) {
     for (const freq of bar.tones) {
-      blip(master, { type: "triangle", freq, start: t, dur: track.barSeconds + 0.25, peak: layers.pad, attack: 0.3 });
+      blip(master, { type: "triangle", freq, start: t, dur: barDur + 0.25, peak: layers.pad * level.pad, attack: phase === "intro" ? 0.5 : 0.3 });
     }
   }
 
   const bass = track.bassSteps[s];
   if (bass) {
-    blip(master, { type: "triangle", freq: bar.bass * bass[0], start: t, dur: bass[1], peak: layers.bass, attack: 0.02 });
+    blip(master, { type: "triangle", freq: bar.bass * bass[0], start: t, dur: bass[1], peak: layers.bass * level.bass, attack: 0.02 });
   }
 
   const melody = track.melodyMaps[barIndex].get(s);
   if (melody) {
-    blip(master, { type: "triangle", freq: melody, start: t, dur: layers.melodyDur, peak: layers.melody, attack: 0.008 });
+    blip(master, { type: "triangle", freq: melody, start: t, dur: layers.melodyDur, peak: layers.melody * level.melody, attack: 0.008 });
   }
 
-  if (track.kickSet.has(s)) {
+  // Intro keeps drums light (hat only); the last bridge bar drops the kick and fills with claps.
+  const fillBar = phase === "bridge" && barIndex === track.bars.length - 1;
+  const kickOn = phase !== "intro" && !(fillBar && s >= 12);
+  const clapOn = fillBar ? s >= 12 : phase !== "intro" && track.clapSet.has(s);
+
+  if (kickOn && track.kickSet.has(s)) {
     blip(master, { type: "sine", freq: 130, toFreq: 46, start: t, dur: 0.16, peak: layers.kick, attack: 0.004 });
   }
-  if (track.clapSet.has(s)) {
+  if (clapOn) {
     noiseHit(master, { start: t, dur: 0.09, peak: layers.clap, freq: 1800, type: "bandpass" });
   }
-  if (track.hatSet.has(s)) {
+  if (track.hatSet.has(s) || (phase === "intro" && s % 4 === 2)) {
     noiseHit(master, { start: t, dur: 0.045, peak: layers.hat, freq: 7000 });
   }
 }
@@ -249,15 +300,17 @@ function schedule() {
   // Timers throttle in background tabs; jump forward instead of bursting old notes.
   if (nextTime < now - 0.5) nextTime = now + 0.06;
   while (nextTime < now + LOOKAHEAD) {
-    const track = TRACKS[trackId] || TRACKS[TRACK_IDS[0]];
+    const track = getTrack(trackId);
     try { playStep(track, step, nextTime); } catch { /* keep the beat alive */ }
     const next = nextPlaylistStep(trackId, step);
+    let changed = false;
     if (next.trackId !== trackId) {
       trackId = next.trackId;
-      mark();
+      changed = true;
     }
     step = next.step;
-    nextTime += track.stepSeconds;
+    if (changed || step % BAR_STEPS === 0) mark();
+    nextTime += stepSecondsAt(next.trackId, next.step);
   }
 }
 
