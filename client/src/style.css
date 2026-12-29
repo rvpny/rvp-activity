@@ -76,6 +76,15 @@ h1 em {
 .pill-btn:focus-visible, .btn:focus-visible, .tab:focus-visible, .reaction-btn:focus-visible, .mode-select:focus-visible { outline: 3px solid #7fc4af; outline-offset: 2px; }
 .music-ctrl { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
 .pill-music { cursor: pointer; gap: 6px; }
+.lang-select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
+  padding: 7px 28px 7px 13px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a7a62' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 9px;
+}
+.lang-select:hover { filter: brightness(.97); }
+.lang-select:focus-visible { outline: 3px solid #7fc4af; outline-offset: 2px; }
 .bgm-volume:focus-visible { outline: 3px solid #7fc4af; outline-offset: 2px; }
 .speaker-btn { padding: 6px 9px; line-height: 0; }
 .speaker-icon { display: block; width: 22px; height: 22px; overflow: visible; }
@@ -350,6 +359,7 @@ kbd {
   .hud { gap: 5px; }
   .music-ctrl { gap: 5px; }
   .pill { padding: 6px 9px; font-size: 12px; gap: 5px; }
+  .lang-select { padding-right: 24px; background-position: right 8px center; }
   .bgm-volume { width: 60px; }
   .speaker-btn { padding: 5px 7px; }
   .speaker-icon { width: 20px; height: 20px; }

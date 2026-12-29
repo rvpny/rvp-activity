@@ -1,4 +1,5 @@
 import { playSfx } from "./sfx.js";
+import { localizeName, t } from "./i18n.js";
 
 function formatDuration(ms) {
   const total = Math.max(0, Number(ms) || 0);
@@ -108,19 +109,24 @@ export class BarrierView {
     this.resultEl.hidden = true;
     this.boardEl.innerHTML = "";
     this.playersEl.innerHTML = "";
-    this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
-    this.turnName.textContent = "Menghubungkan...";
-    this.turnBadge.textContent = "Menunggu";
-    this.hintEl.textContent = "Menunggu pemain...";
+    this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
+    this.turnName.textContent = t("Connecting...");
+    this.turnBadge.textContent = t("Waiting");
+    this.hintEl.textContent = t("Waiting for players...");
     this.startBtn.disabled = true;
-    this.startNote.textContent = "Menghubungkan ke room Barrier...";
+    this.startNote.textContent = t("Connecting to the Barrier room...");
     this.addBotBtn.disabled = true;
     this.removeBotBtn.hidden = true;
     this.botDifficultyEl.disabled = true;
-    this.botNote.textContent = "Menghubungkan...";
+    this.botNote.textContent = t("Connecting...");
     this.modeSelect.disabled = true;
     this.modeSelect.value = "cepat";
-    this.modeNote.textContent = "Menghubungkan...";
+    this.modeNote.textContent = t("Connecting...");
+  }
+
+  renderLanguage() {
+    if (this.state) this.render(this.state);
+    else this.resetView();
   }
 
   syncModeButtons() {
@@ -173,18 +179,18 @@ export class BarrierView {
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
-      this.lobbyPlayers.innerHTML = `<li class="empty">Belum ada pemain.</li>`;
+      this.lobbyPlayers.innerHTML = `<li class="empty">${t("No players yet.")}</li>`;
     } else {
       for (const p of connected) {
         const li = document.createElement("li");
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+        name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
         const right = document.createElement("span");
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : p.isBot ? `bot · ${p.name}` : "siap";
+        badge.textContent = p.id === hostId ? t("host") : p.isBot ? t("bot · {name}", { name: localizeName(p.name) }) : t("ready");
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -198,35 +204,37 @@ export class BarrierView {
     const size = m === "cepat" ? 7 : 9;
     const walls = m === "cepat" ? 6 : 10;
     this.modeNote.textContent = host
-      ? `Papan ${size}×${size}, ${walls} penghalang per pemain.`
-      : "Hanya host yang bisa mengubah mode.";
+      ? t("Board {size}×{size}, {walls} barriers per player.", { size, walls })
+      : t("Only the host can change the mode.");
 
     this.botDifficultyEl.disabled = !host;
     this.addBotBtn.disabled = !host;
-    this.addBotBtn.textContent = bot ? "Ganti Bot" : "Tambah Bot";
+    this.addBotBtn.textContent = t(bot ? "Replace Bot" : "Add Bot");
     this.removeBotBtn.hidden = !host || !bot;
     this.removeBotBtn.disabled = !host || !bot;
     if (bot) this.botDifficultyEl.value = bot.difficulty || "medium";
+    const botName = bot ? localizeName(bot.name) : "";
     this.botNote.textContent = host
-      ? (bot ? `${bot.name} aktif. Pilih kesulitan atau hapus.` : "Pilih kesulitan dan tambahkan bot.")
-      : "Hanya host yang bisa mengatur bot.";
+      ? (bot ? t("{bot} is active. Pick a difficulty or remove it.", { bot: botName }) : t("Pick a difficulty and add a bot."))
+      : t("Only the host can manage bots.");
 
     this.startBtn.disabled = !host;
     this.startBtn.textContent = host
-      ? (bot ? "Mulai lawan Bot" : `Mulai (${humans.length} pemain)`)
-      : "Menunggu host";
+      ? (bot ? t("Start against Bot") : t("Start ({players})", { players: t(humans.length === 1 ? "{n} player" : "{n} players", { n: humans.length }) }))
+      : t("Waiting for the host");
     if (!host) {
       this.startNote.textContent = bot
-        ? `${bot.name} ikut bermain. Hanya host yang bisa memulai.`
-        : "Hanya host yang bisa memulai.";
+        ? t("{bot} is playing too. Only the host can start.", { bot: botName })
+        : t("Only the host can start.");
     } else if (bot) {
-      this.startNote.textContent = humans.length > 1
-        ? `Kamu melawan ${bot.name}; ${humans.length - 1} pemain lain jadi penonton.`
-        : `Kamu melawan ${bot.name}. Kamu jalan pertama.`;
+      const rest = humans.length - 1;
+      this.startNote.textContent = rest > 0
+        ? t(rest === 1 ? "You are playing against {bot}; {n} other player is a spectator." : "You are playing against {bot}; {n} other players are spectators.", { bot: botName, n: rest })
+        : t("You are playing against {bot}. You move first.", { bot: botName });
     } else if (humans.length === 1) {
-      this.startNote.textContent = "Butuh 2 pemain, atau tambah bot untuk main sendiri.";
+      this.startNote.textContent = t("Need 2 players, or add a bot to play solo.");
     } else if (humans.length >= 2) {
-      this.startNote.textContent = `${humans[0].name} melawan ${humans[1].name}. Host jalan pertama.`;
+      this.startNote.textContent = t("{p1} vs {p2}. Host moves first.", { p1: localizeName(humans[0].name), p2: localizeName(humans[1].name) });
     }
   }
 
@@ -240,12 +248,12 @@ export class BarrierView {
     const host = this.isHost();
 
     this.turnName.textContent = finished
-      ? `${state.winner?.name || "Pemain"} menang`
+      ? t("{name} wins", { name: localizeName(state.winner?.name || "Player") })
       : current
-        ? current.name + (current.id === me ? " (kamu)" : "")
+        ? localizeName(current.name) + (current.id === me ? " " + t("(you)") : "")
         : "–";
     this.turnName.classList.toggle("my-turn", myTurn);
-    this.turnBadge.textContent = finished ? "Selesai" : myTurn ? "Giliranmu" : current?.isBot ? "Bot jalan" : "Menunggu";
+    this.turnBadge.textContent = finished ? t("Finished") : myTurn ? t("Your turn") : current?.isBot ? t("Bot turn") : t("Waiting");
 
     this.resultEl.hidden = !finished;
     if (finished) this.renderResult(state, host);
@@ -265,17 +273,17 @@ export class BarrierView {
     }
 
     if (finished) {
-      this.hintEl.textContent = "Ronde selesai. Lihat hasil di atas.";
+      this.hintEl.textContent = t("Round over. See the result above.");
     } else if (!seated) {
-      this.hintEl.textContent = "Kamu penonton. Dua pemain di atas sedang bertanding.";
+      this.hintEl.textContent = t("You are a spectator. The two players above are competing.");
     } else if (myTurn) {
       this.hintEl.textContent = this.mode === "move"
-        ? "Klik kotak tujuan untuk melangkah."
-        : `Klik celah antar kotak untuk pasang penghalang (sisa ${wallsLeft}).`;
+        ? t("Click a target square to move.")
+        : t("Click a gap between squares to place a barrier ({n} left).", { n: wallsLeft });
     } else if (current?.isBot) {
-      this.hintEl.textContent = `${current.name} sedang berpikir...`;
+      this.hintEl.textContent = t("{name} is thinking...", { name: localizeName(current.name) });
     } else {
-      this.hintEl.textContent = `Menunggu ${current?.name || "pemain"}...`;
+      this.hintEl.textContent = t("Waiting for {name}...", { name: localizeName(current?.name || "Player") });
     }
   }
 
@@ -283,10 +291,11 @@ export class BarrierView {
     const me = this.me;
     const duration = state.durationMs != null ? formatDuration(state.durationMs) : "";
     const won = !!state.winner && state.winner.id === me;
-    this.resultKicker.textContent = won ? "Selamat!" : "Game selesai";
-    this.resultTitle.textContent = won ? "Kamu menang! 🎉" : `${state.winner?.name || "Pemain"} menang`;
-    const why = state.winner?.reason === "forfeit" ? "lawan terputus" : "mencapai sisi lawan";
-    this.resultSub.textContent = `${state.winner?.name || "Pemain"} ${why}${duration ? ` · ${duration}` : ""}.`;
+    const name = localizeName(state.winner?.name || "Player");
+    this.resultKicker.textContent = won ? t("Congratulations!") : t("Game over");
+    this.resultTitle.textContent = won ? t("You win! 🎉") : t("{name} wins", { name });
+    const why = state.winner?.reason === "forfeit" ? t("opponent disconnected") : t("reached the opponent's side");
+    this.resultSub.textContent = t("{name} {reason}{extra}.", { name, reason: why, extra: duration ? ` · ${duration}` : "" });
     this.againBtn.hidden = !host;
     this.againBtn.disabled = !host;
     this.lobbyBtn.hidden = !host;
@@ -305,17 +314,17 @@ export class BarrierView {
       side.className = `br-side side-${p.side}`;
       const name = document.createElement("span");
       name.className = "br-pname";
-      name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+      name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
       const walls = document.createElement("span");
       walls.className = "br-walls-left";
       const left = state.wallsLeft?.[p.id] ?? 0;
       walls.textContent = left;
-      walls.title = `${left} penghalang tersisa`;
+      walls.title = t("{n} barriers left", { n: left });
       li.append(side, name, walls);
       if (active) {
         const tag = document.createElement("span");
         tag.className = "br-turn-tag";
-        tag.textContent = "giliran";
+        tag.textContent = t("turn");
         li.append(tag);
       }
       this.playersEl.appendChild(li);
@@ -365,13 +374,13 @@ export class BarrierView {
       if (canPlace) {
         el.disabled = false;
         el.classList.add("br-wall-can");
-        el.title = orient === "h" ? "Pasang penghalang horizontal" : "Pasang penghalang vertikal";
-        el.setAttribute("aria-label", `Pasang penghalang ${orient === "h" ? "horizontal" : "vertikal"} di baris ${r + 1} kolom ${c + 1}`);
+        el.title = orient === "h" ? t("Place a horizontal barrier") : t("Place a vertical barrier");
+        el.setAttribute("aria-label", t("Place a {orient} barrier at row {row}, column {col}", { orient: t(orient === "h" ? "horizontal" : "vertical"), row: r + 1, col: c + 1 }));
         el.addEventListener("click", () => {
           if (this.canAct()) this.send({ type: "br_wall", orient, r, c });
         });
       } else if (placed) {
-        el.title = orient === "h" ? "Penghalang horizontal" : "Penghalang vertikal";
+        el.title = orient === "h" ? t("Horizontal barrier") : t("Vertical barrier");
       } else {
         el.tabIndex = -1;
       }
@@ -398,7 +407,7 @@ export class BarrierView {
           const p = state.players?.find((pl) => pl.id === occupant);
           if (p) {
             node.classList.add(`pawn-${p.side}`);
-            node.setAttribute("aria-label", `${p.name} di (${r + 1},${c + 1})`);
+            node.setAttribute("aria-label", t("{name} at ({row},{col})", { name: localizeName(p.name), row: r + 1, col: c + 1 }));
           }
         }
 
@@ -406,7 +415,7 @@ export class BarrierView {
           node.classList.add("br-move-ok");
           node.setAttribute("role", "button");
           node.setAttribute("tabindex", "0");
-          node.setAttribute("aria-label", `Jalan ke baris ${r + 1} kolom ${c + 1}`);
+          node.setAttribute("aria-label", t("Move to row {row}, column {col}", { row: r + 1, col: c + 1 }));
           node.addEventListener("click", () => {
             if (this.canAct()) this.send({ type: "br_move", to: { r, c } });
           });

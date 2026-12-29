@@ -1,4 +1,5 @@
 import { playSfx } from "./sfx.js";
+import { localizeName, t } from "./i18n.js";
 
 function formatDuration(ms) {
   const total = Math.max(0, Number(ms) || 0);
@@ -57,7 +58,7 @@ export class KataView {
       const raw = this.input.value.trim();
       if (!raw) return;
       if (!/^[A-Za-z]+$/.test(raw)) {
-        this.feedbackEl.textContent = "Tebakan hanya boleh berisi huruf A-Z.";
+        this.feedbackEl.textContent = t("Guesses may only contain letters A-Z.");
         this.input.focus();
         return;
       }
@@ -97,11 +98,11 @@ export class KataView {
     this.lobby.hidden = false;
     this.game.hidden = true;
     this.resultEl.hidden = true;
-    this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
+    this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
     this.startBtn.disabled = true;
-    this.startNote.textContent = "Menghubungkan ke room Kata Rahasia...";
+    this.startNote.textContent = t("Connecting to the Secret Word room...");
     this.standingsEl.innerHTML = "";
-    this.playersCount.textContent = "0 pemain";
+    this.playersCount.textContent = t("0 players");
     this.input.value = "";
     this.input.disabled = true;
     this.submitBtn.disabled = true;
@@ -110,10 +111,15 @@ export class KataView {
     this.timerBar.style.width = "0%";
     this.timerBar.classList.remove("low");
     this.patternEl.innerHTML = "";
-    this.categoryEl.textContent = "Kategori";
+    this.categoryEl.textContent = t("Category");
     this.revealEl.hidden = true;
     this.roundEl.textContent = "–";
     this.roundsEl.textContent = "–";
+  }
+
+  renderLanguage() {
+    if (this.state) this.render(this.state);
+    else this.resetView();
   }
 
   render(state) {
@@ -153,18 +159,18 @@ export class KataView {
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
-      this.lobbyPlayers.innerHTML = `<li class="empty">Belum ada pemain.</li>`;
+      this.lobbyPlayers.innerHTML = `<li class="empty">${t("No players yet.")}</li>`;
     } else {
       for (const p of connected) {
         const li = document.createElement("li");
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+        name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
         const right = document.createElement("span");
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : "siap";
+        badge.textContent = p.id === hostId ? t("host") : t("ready");
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -174,14 +180,14 @@ export class KataView {
     const host = this.isHost();
     this.startBtn.disabled = !host;
     this.startBtn.textContent = host
-      ? `Mulai Kata Rahasia (${connected.length} pemain)`
-      : "Menunggu host";
+      ? t("Start Secret Word ({players})", { players: t(connected.length === 1 ? "{n} player" : "{n} players", { n: connected.length }) })
+      : t("Waiting for the host");
     if (!host) {
-      this.startNote.textContent = "Hanya host yang bisa memulai. Semua pemain di room otomatis ikut.";
+      this.startNote.textContent = t("Only the host can start. Everyone in the room joins automatically.");
     } else if (connected.length <= 1) {
-      this.startNote.textContent = "Kamu sendirian — bisa mulai untuk latihan, atau tunggu pemain lain bergabung.";
+      this.startNote.textContent = t("You are alone — you can start for practice, or wait for other players to join.");
     } else {
-      this.startNote.textContent = `${connected.length} pemain siap. Semua ikut menebak di tiap ronde.`;
+      this.startNote.textContent = t("{players} ready. Everyone guesses in each round.", { players: t("{n} players", { n: connected.length }) });
     }
   }
 
@@ -200,14 +206,14 @@ export class KataView {
       : String(state.pattern || "").split(" ").filter(Boolean);
     this.roundEl.textContent = String(state.round || "–");
     this.roundsEl.textContent = String(state.totalRounds || "–");
-    this.categoryEl.textContent = state.category || "Kategori";
+    this.categoryEl.textContent = state.category || t("Category");
     this.clueEl.textContent = state.clue || "";
-    this.playersCount.textContent = `${(state.players || []).length} pemain`;
+    this.playersCount.textContent = t("{n} players", { n: (state.players || []).length });
 
     this.patternEl.innerHTML = "";
     this.patternEl.setAttribute("aria-label", tokens.length
-      ? `Kata rahasia: ${tokens.join(" ")}`
-      : "Pola huruf kata rahasia");
+      ? t("Secret word: {pattern}", { pattern: tokens.join(" ") })
+      : t("Secret word letter pattern"));
     for (const token of tokens) {
       const tile = document.createElement("span");
       tile.className = token === "_" ? "kata-letter blank" : "kata-letter known";
@@ -220,8 +226,8 @@ export class KataView {
     if (revealed) {
       this.revealAnswer.textContent = state.answer || "";
       this.revealNote.textContent = state.roundWinner
-        ? `${state.roundWinner.name} menebak benar!`
-        : "Tidak ada yang benar sebelum waktu habis.";
+        ? t("{name} guessed correctly!", { name: localizeName(state.roundWinner.name) })
+        : t("No one guessed correctly before time ran out.");
     } else {
       this.revealAnswer.textContent = "";
       this.revealNote.textContent = "";
@@ -234,7 +240,7 @@ export class KataView {
     if (playing) {
       this.tick();
     } else {
-      this.timerEl.textContent = finished ? "Selesai" : "–";
+      this.timerEl.textContent = finished ? t("Finished") : "–";
       this.timerBar.style.width = "0%";
       this.timerBar.classList.remove("low");
     }
@@ -245,15 +251,15 @@ export class KataView {
     this.form.hidden = !playing;
 
     if (!playing) {
-      this.feedbackEl.textContent = finished ? "Game selesai. Lihat hasil di atas." : "";
+      this.feedbackEl.textContent = finished ? t("Game over. See the result above.") : "";
     } else if (stage === "reveal") {
-      this.feedbackEl.textContent = "Jawaban ditampilkan. Ronde berikutnya segera dimulai...";
+      this.feedbackEl.textContent = t("Answer revealed. Next round starting soon...");
     } else if (!mine) {
-      this.feedbackEl.textContent = "Kamu belum terdaftar sebagai pemain.";
+      this.feedbackEl.textContent = t("You are not registered as a player yet.");
     } else if (mine.attemptsLeft <= 0) {
-      this.feedbackEl.textContent = "Kesempatan salah habis untuk ronde ini. Tunggu ronde berikutnya.";
+      this.feedbackEl.textContent = t("Out of wrong guesses for this round. Wait for the next round.");
     } else {
-      this.feedbackEl.textContent = `Kesempatan salah: ${mine.attemptsLeft}/${state.wrongLimit} tersisa · jawaban benar +10 poin.`;
+      this.feedbackEl.textContent = t("Wrong guesses left: {left}/{limit} · correct answer +10 points.", { left: mine.attemptsLeft, limit: state.wrongLimit });
     }
 
     this.resultEl.hidden = !finished;
@@ -264,12 +270,15 @@ export class KataView {
       const won = winners.some((w) => w.id === me);
       const dur = state.durationMs != null ? ` · ${formatDuration(state.durationMs)}` : "";
       this.resultTitle.textContent = tied
-        ? "Seri! 🤝"
-        : won ? "Kamu menang! 🎉" : winner ? `${winner.name} menang` : "Game selesai";
+        ? t("Draw! 🤝")
+        : won ? t("You win! 🎉") : winner ? t("{name} wins", { name: localizeName(winner.name) }) : t("Game over");
       if (tied) {
-        this.resultSub.textContent = `${winners.map((w) => `${w.name} (${w.score})`).join(", ")}${dur}`;
+        this.resultSub.textContent = t("{names}{extra}", {
+          names: winners.map((w) => `${localizeName(w.name)} (${w.score})`).join(", "),
+          extra: dur,
+        });
       } else if (winner) {
-        this.resultSub.textContent = `${winner.name} — ${winner.score} poin${dur}`;
+        this.resultSub.textContent = t("{name} — {points} pts{extra}", { name: localizeName(winner.name), points: winner.score, extra: dur });
       } else {
         this.resultSub.textContent = "";
       }
@@ -294,10 +303,10 @@ export class KataView {
       rank.textContent = `${index + 1}.`;
       const name = document.createElement("span");
       name.className = "kata-name";
-      name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+      name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
       const lives = document.createElement("span");
       lives.className = "kata-lives";
-      lives.setAttribute("aria-label", `Salah ${p.wrong || 0} dari ${wrongLimit}`);
+      lives.setAttribute("aria-label", t("Wrong {wrong} of {limit}", { wrong: p.wrong || 0, limit: wrongLimit }));
       for (let i = 0; i < wrongLimit; i++) {
         const dot = document.createElement("span");
         dot.className = i < (p.wrong || 0) ? "kata-life used" : "kata-life";
@@ -305,7 +314,7 @@ export class KataView {
       }
       const score = document.createElement("span");
       score.className = "kata-score";
-      score.textContent = `${Number(p.score) || 0} poin`;
+      score.textContent = t("{points} pts", { points: Number(p.score) || 0 });
       li.append(rank, name, lives, score);
       this.standingsEl.append(li);
     }

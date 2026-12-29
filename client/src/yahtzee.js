@@ -1,4 +1,5 @@
 import { playSfx } from "./sfx.js";
+import { localizeName, t } from "./i18n.js";
 
 const CATEGORIES = [
   { id: "ones", label: "Ones" },
@@ -95,14 +96,19 @@ export class YahtzeeView {
     this.scoreHead.innerHTML = "";
     this.scoreBody.innerHTML = "";
     this.scoreFoot.innerHTML = "";
-    this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
+    this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
     this.startBtn.disabled = true;
-    this.startNote.textContent = "Menghubungkan ke room Yahtzee...";
+    this.startNote.textContent = t("Connecting to the Yahtzee room...");
     this.addBotBtn.disabled = true;
     this.removeBotBtn.hidden = true;
     this.botDifficultyEl.disabled = true;
-    this.botNote.textContent = "Menghubungkan...";
-    this.turnName.textContent = "Menghubungkan...";
+    this.botNote.textContent = t("Connecting...");
+    this.turnName.textContent = t("Connecting...");
+  }
+
+  renderLanguage() {
+    if (this.state) this.render(this.state);
+    else this.resetView();
   }
 
   get me() {
@@ -166,18 +172,18 @@ export class YahtzeeView {
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
-      this.lobbyPlayers.innerHTML = `<li class="empty">Belum ada pemain.</li>`;
+      this.lobbyPlayers.innerHTML = `<li class="empty">${t("No players yet.")}</li>`;
     } else {
       for (const p of connected) {
         const li = document.createElement("li");
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+        name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
         const right = document.createElement("span");
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : p.isBot ? "bot" : "siap";
+        badge.textContent = p.id === hostId ? t("host") : p.isBot ? t("bot") : t("ready");
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -187,32 +193,34 @@ export class YahtzeeView {
     const host = this.isHost();
     this.botDifficultyEl.disabled = !host;
     this.addBotBtn.disabled = !host;
-    this.addBotBtn.textContent = bot ? "Ganti Bot" : "Tambah Bot";
+    this.addBotBtn.textContent = t(bot ? "Replace Bot" : "Add Bot");
     this.removeBotBtn.hidden = !host || !bot;
     this.removeBotBtn.disabled = !host || !bot;
     if (bot) this.botDifficultyEl.value = bot.difficulty || "medium";
+    const botName = bot ? localizeName(bot.name) : "";
+    const playersLabel = t(humans === 1 ? "{n} player" : "{n} players", { n: humans });
     this.botNote.textContent = host
       ? (bot
-        ? `${bot.name} aktif. Pilih kesulitan lalu Ganti Bot, atau hapus bot.`
-        : "Pilih kesulitan lalu tambahkan bot ke room.")
-      : "Hanya host yang bisa mengatur bot.";
+        ? t("{bot} is active. Pick a difficulty then Replace Bot, or remove the bot.", { bot: botName })
+        : t("Pick a difficulty and add a bot to the room."))
+      : t("Only the host can manage bots.");
 
     this.startBtn.disabled = !host;
     this.startBtn.textContent = host
-      ? `Mulai Yahtzee (${humans} pemain${bot ? " + bot" : ""})`
-      : "Menunggu host";
+      ? t("Start Yahtzee ({players}{bot})", { players: playersLabel, bot: bot ? t(" + bot") : "" })
+      : t("Waiting for the host");
     if (!host) {
       this.startNote.textContent = bot
-        ? `${bot.name} ikut bermain. Hanya host yang bisa memulai.`
-        : "Hanya host yang bisa memulai. Pemain lain otomatis ikut serta.";
+        ? t("{bot} is playing too. Only the host can start.", { bot: botName })
+        : t("Only the host can start. Everyone else joins automatically.");
     } else if (bot && humans <= 1) {
-      this.startNote.textContent = `Kamu melawan ${bot.name}. Tekan mulai untuk bermain.`;
+      this.startNote.textContent = t("You are playing against {bot}. Press start to play.", { bot: botName });
     } else if (bot) {
-      this.startNote.textContent = `${humans} pemain + ${bot.name} siap. Semua ikut serta.`;
+      this.startNote.textContent = t("{players} + {bot} ready. Everyone plays.", { players: playersLabel, bot: botName });
     } else if (humans <= 1) {
-      this.startNote.textContent = "Kamu sendirian — bisa mulai untuk latihan, tambah bot, atau tunggu pemain lain bergabung.";
+      this.startNote.textContent = t("You are alone — you can start for practice, add a bot, or wait for other players to join.");
     } else {
-      this.startNote.textContent = `${humans} pemain siap. Semua yang terhubung akan ikut serta.`;
+      this.startNote.textContent = t("{players} ready. Everyone connected will play.", { players: playersLabel });
     }
   }
 
@@ -221,26 +229,28 @@ export class YahtzeeView {
     const current = (state.players || []).find((p) => p.id === state.turnId);
     const myTurn = this.isMyTurn(state);
 
-    this.turnName.textContent = finished ? "Game selesai" : current ? current.name + (current.id === me ? " (kamu)" : "") : "–";
+    this.turnName.textContent = finished
+      ? t("Game over")
+      : current ? localizeName(current.name) + (current.id === me ? " " + t("(you)") : "") : "–";
     this.turnName.classList.toggle("my-turn", myTurn);
     this.rollsBadge.textContent = finished
-      ? "Selesai"
-      : state.rollsLeft === 3 ? "Belum lempar" : `Lemparan ${3 - state.rollsLeft}/3`;
+      ? t("Finished")
+      : state.rollsLeft === 3 ? t("Not rolled yet") : t("Roll {used}/3", { used: 3 - state.rollsLeft });
 
     this.rollBtn.disabled = !this.canRoll();
     this.rollBtn.textContent = finished
-      ? "Game selesai"
+      ? t("Game over")
       : myTurn
-        ? (state.rollsLeft > 0 ? `Lempar Dadu (${state.rollsLeft}x lagi)` : "Pilih kategori")
-        : "Menunggu giliran";
-    if (finished) this.hintEl.textContent = "Ronde selesai. Lihat hasil dan skor akhir di bawah.";
+        ? (state.rollsLeft > 0 ? t("Roll Dice ({n} left)", { n: state.rollsLeft }) : t("Pick a category"))
+        : t("Waiting for turn");
+    if (finished) this.hintEl.textContent = t("Round over. See the result and final scores below.");
     else if (!myTurn) {
       this.hintEl.textContent = current?.isBot
-        ? `${current.name} sedang bermain...`
-        : `Menunggu ${current?.name || "pemain"} melempar dadu...`;
-    } else if (state.rollsLeft === 3) this.hintEl.textContent = "Tekan Lempar Dadu untuk memulai giliranmu.";
-    else if (state.rollsLeft > 0) this.hintEl.textContent = "Klik dadu yang mau ditahan, lalu lempar lagi. Atau pilih kategori sekarang.";
-    else this.hintEl.textContent = "Lemparan habis. Pilih kategori di tabel skor.";
+        ? t("{name} is playing...", { name: localizeName(current.name) })
+        : t("Waiting for {name} to roll...", { name: localizeName(current?.name || "Player") });
+    } else if (state.rollsLeft === 3) this.hintEl.textContent = t("Press Roll Dice to start your turn.");
+    else if (state.rollsLeft > 0) this.hintEl.textContent = t("Click the dice you want to hold, then roll again. Or pick a category now.");
+    else this.hintEl.textContent = t("Out of rolls. Pick a category in the scorecard.");
 
     this.resultEl.hidden = !finished;
     if (finished) {
@@ -248,10 +258,23 @@ export class YahtzeeView {
       const winners = state.winners || [];
       const tied = winners.length > 1 || winner?.tied;
       const won = winners.some((w) => w.id === me);
-      this.resultTitle.textContent = tied ? "Seri! 🤝" : won ? "Kamu menang! 🎉" : winner ? `${winner.name} menang` : "Game selesai";
-      if (tied) this.resultSub.textContent = `${winners.map((p) => p.name).join(", ")} — ${winner?.total ?? 0} poin${state.durationMs != null ? ` · ${formatDuration(state.durationMs)}` : ""}`;
-      else if (winner) this.resultSub.textContent = `${winner.name} — ${winner.total} poin${state.durationMs != null ? ` · ${formatDuration(state.durationMs)}` : ""}`;
-      else this.resultSub.textContent = "";
+      const extra = state.durationMs != null ? ` · ${formatDuration(state.durationMs)}` : "";
+      this.resultTitle.textContent = tied
+        ? t("Draw! 🤝")
+        : won ? t("You win! 🎉") : winner ? t("{name} wins", { name: localizeName(winner.name) }) : t("Game over");
+      if (tied) {
+        this.resultSub.textContent = t("{names} — {points} pts{extra}", {
+          names: winners.map((p) => localizeName(p.name)).join(", "),
+          points: winner?.total ?? 0,
+          extra,
+        });
+      } else if (winner) {
+        this.resultSub.textContent = t("{name} — {points} pts{extra}", {
+          name: localizeName(winner.name),
+          points: winner.total,
+          extra,
+        });
+      } else this.resultSub.textContent = "";
       const host = this.isHost();
       this.againBtn.hidden = !host;
       this.againBtn.disabled = !host;
@@ -282,10 +305,10 @@ export class YahtzeeView {
       if (value === 0) {
         btn.classList.add("blank");
         btn.disabled = true;
-        btn.setAttribute("aria-label", `Dadu ${i + 1}: belum dilempar`);
+        btn.setAttribute("aria-label", t("Die {n}: not rolled yet", { n: i + 1 }));
         btn.innerHTML = `<span class="die-face" aria-hidden="true"><span class="die-unknown">?</span></span>`;
       } else {
-        btn.setAttribute("aria-label", `Dadu ${i + 1}: ${value}${held ? ", ditahan" : ""}`);
+        btn.setAttribute("aria-label", t("Die {n}: {value}{held}", { n: i + 1, value, held: held ? t(", held") : "" }));
         const face = document.createElement("span");
         face.className = "die-face";
         face.setAttribute("aria-hidden", "true");
@@ -299,7 +322,7 @@ export class YahtzeeView {
         btn.append(face);
         const holdLabel = document.createElement("span");
         holdLabel.className = "die-tag";
-        holdLabel.textContent = held ? "tahan" : "";
+        holdLabel.textContent = held ? t("hold") : "";
         btn.append(holdLabel);
         btn.disabled = !canHold;
         if (canHold) btn.addEventListener("click", () => this.send({ type: "yz_hold", index: i }));
@@ -317,14 +340,14 @@ export class YahtzeeView {
     const players = state.players || [];
     const myTurn = this.isMyTurn(state);
     const canPick = myTurn && state.rollsLeft < 3 && state.rollsLeft >= 0 && state.preview;
-    this.playersCount.textContent = `${players.length} pemain`;
+    this.playersCount.textContent = t("{n} players", { n: players.length });
 
     this.scoreHead.innerHTML = "";
     const headRow = document.createElement("tr");
     const corner = document.createElement("th");
     corner.scope = "col";
     corner.className = "yz-cat-col";
-    corner.textContent = "Kategori";
+    corner.textContent = t("Category");
     headRow.append(corner);
     for (const p of players) {
       const th = document.createElement("th");
@@ -334,10 +357,10 @@ export class YahtzeeView {
       if (p.id === state.turnId) th.classList.add("active");
       const name = document.createElement("span");
       name.className = "yz-pname";
-      name.textContent = p.name + (p.isBot ? " (bot)" : p.id === me ? " (kamu)" : "") + (p.id === state.hostId ? " (host)" : "");
+      name.textContent = localizeName(p.name) + (p.isBot ? " " + t("(bot)") : p.id === me ? " " + t("(you)") : "") + (p.id === state.hostId ? " " + t("(host)") : "");
       const total = document.createElement("small");
       total.className = "yz-ptotal";
-      total.textContent = `${p.total} pts`;
+      total.textContent = `${p.total} ${t("pts")}`;
       th.append(name, total);
       headRow.append(th);
     }
@@ -349,7 +372,7 @@ export class YahtzeeView {
       const label = document.createElement("th");
       label.scope = "row";
       label.className = "yz-cat-col";
-      label.textContent = cat.label;
+      label.textContent = t(cat.label);
       tr.append(label);
       for (const p of players) {
         const td = document.createElement("td");
@@ -368,8 +391,8 @@ export class YahtzeeView {
           btn.className = "yz-pick-btn";
           btn.dataset.category = cat.id;
           btn.textContent = `+${pts}`;
-          btn.setAttribute("aria-label", `Pilih ${cat.label}, skor ${pts}`);
-          btn.title = `Pilih ${cat.label}: ${pts} poin`;
+          btn.setAttribute("aria-label", t("Pick {category}, score {pts}", { category: t(cat.label), pts }));
+          btn.title = t("Pick {category}: {pts} pts", { category: t(cat.label), pts });
           btn.addEventListener("click", () => this.send({ type: "yz_score", category: cat.id }));
           td.append(btn);
         } else {
@@ -400,8 +423,8 @@ export class YahtzeeView {
       }
       this.scoreFoot.append(tr);
     };
-    addFootRow("Upper subtotal", (p) => p.upperSubtotal);
-    addFootRow("Bonus ≥ 63", (p) => (p.upperBonus ? `+${p.upperBonus}` : "–"));
-    addFootRow("Total", (p) => p.total, "yz-grand-total");
+    addFootRow(t("Upper subtotal"), (p) => p.upperSubtotal);
+    addFootRow(t("Bonus ≥ 63"), (p) => (p.upperBonus ? `+${p.upperBonus}` : "–"));
+    addFootRow(t("Total"), (p) => p.total, "yz-grand-total");
   }
 }

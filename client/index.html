@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -20,7 +20,7 @@
         <div class="hud">
           <div id="set-hud" class="hud-set" hidden>
             <div class="pill pill-score">
-              <span class="pill-label">Skor</span>
+              <span class="pill-label">Score</span>
               <strong id="hud-score" aria-label="score 0" aria-live="polite" aria-atomic="true">0</strong>
             </div>
             <div class="pill">
@@ -32,13 +32,17 @@
               <strong id="hud-deck" title="Cards left in deck">81</strong>
             </div>
           </div>
-          <div class="music-ctrl" role="group" aria-label="Musik latar">
-            <label class="pill pill-music" for="bgm-volume" title="Volume musik">
-              <input id="bgm-volume" class="bgm-volume" type="range" min="0" max="100" step="5" value="70" aria-label="Volume musik" />
+          <div class="music-ctrl" role="group" aria-label="Background music">
+            <label class="pill pill-music" for="bgm-volume" title="Music volume">
+              <input id="bgm-volume" class="bgm-volume" type="range" min="0" max="100" step="5" value="70" aria-label="Music volume" />
               <output id="bgm-volume-out" class="bgm-volume-out" for="bgm-volume">70</output>
             </label>
           </div>
-          <button id="mute" class="pill pill-btn speaker-btn" type="button" aria-pressed="false" data-level="3" aria-label="Matikan suara" title="Matikan musik &amp; efek suara">
+          <select id="lang-select" class="pill lang-select" aria-label="Language">
+            <option value="en">English</option>
+            <option value="id">Bahasa Indonesia</option>
+          </select>
+          <button id="mute" class="pill pill-btn speaker-btn" type="button" aria-pressed="false" data-level="3" aria-label="Mute sound" title="Turn off music &amp; sound effects">
             <svg class="speaker-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
               <path class="speaker-body" d="M4 9h4l5-4v14l-5-4H4z" />
               <path class="speaker-wave wave-1" d="M15.5 9.2a4 4 0 0 1 0 5.6" />
@@ -47,18 +51,18 @@
               <path class="speaker-slash" d="M4 4l16 16" />
             </svg>
           </button>
-          <button id="home-btn" class="pill pill-btn" type="button" hidden title="Kembali ke pilih game">← Home</button>
+          <button id="home-btn" class="pill pill-btn" type="button" hidden title="Back to game picker">← Home</button>
         </div>
       </header>
 
       <main>
-        <div id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true">Menghubungkan...</div>
+        <div id="status" class="status" data-tone="info" role="status" aria-live="polite" aria-atomic="true">Connecting...</div>
 
         <section id="home" class="home" aria-labelledby="home-title">
           <div class="home-hero">
-            <p class="kicker">Ruang santai RVP</p>
-            <h2 id="home-title">Mau main apa?</h2>
-            <p class="home-desc">Satu Activity, banyak meja. Pilih game dulu; pemain lain di Activity yang sama otomatis masuk ke room game yang sama.</p>
+            <p class="kicker">RVP lounge</p>
+            <h2 id="home-title">What do you want to play?</h2>
+            <p class="home-desc">One Activity, many tables. Pick a game first; other players in the same Activity automatically join the same game room.</p>
           </div>
 
           <div class="game-grid">
@@ -68,15 +72,15 @@
                 <span class="art-card a2">●</span>
                 <span class="art-card a3">▲</span>
               </div>
-              <p class="game-tag">Realtime · Kompetitif</p>
+              <p class="game-tag">Realtime · Competitive</p>
               <h3>SET</h3>
-              <p class="game-desc">Cari tiga kartu yang setiap fiturnya sama semua atau beda semua. Rebutan cepat di papan bersama.</p>
+              <p class="game-desc">Find three cards where every feature is all the same or all different. Fast-paced race on a shared board.</p>
               <ul class="game-points">
-                <li>Solo atau multiplayer</li>
-                <li>3 mode: Mudah, Sedang, Sulit</li>
-                <li>Hint harian, streak, papan skor</li>
+                <li>Solo or multiplayer</li>
+                <li>3 modes: Easy, Medium, Hard</li>
+                <li>Daily hint, streaks, leaderboard</li>
               </ul>
-              <button id="pick-set" class="btn" type="button">Main SET</button>
+              <button id="pick-set" class="btn" type="button">Play SET</button>
             </article>
 
             <article class="game-card game-yahtzee">
@@ -87,15 +91,15 @@
                 <span class="art-die">⚁</span>
                 <span class="art-die">⚅</span>
               </div>
-              <p class="game-tag">Turn-based · Versus banyak pemain</p>
+              <p class="game-tag">Turn-based · Many-player versus</p>
               <h3>Yahtzee</h3>
-              <p class="game-desc">Lempar 5 dadu sampai 3 kali, tahan dadu terbaik, lalu isi 13 kategori skor. Giliran bergiliran sampai semua kartu penuh.</p>
+              <p class="game-desc">Roll 5 dice up to 3 times, hold the best dice, then fill 13 scoring categories. Take turns until every scorecard is full.</p>
               <ul class="game-points">
-                <li>2, 3, atau lebih pemain dalam satu room</li>
-                <li>13 kategori + bonus upper 63</li>
-                <li>Skor otomatis, pemenang total tertinggi</li>
+                <li>2, 3, or more players in one room</li>
+                <li>13 categories + upper bonus at 63</li>
+                <li>Automatic scoring, highest total wins</li>
               </ul>
-              <button id="pick-yahtzee" class="btn" type="button">Main Yahtzee</button>
+              <button id="pick-yahtzee" class="btn" type="button">Play Yahtzee</button>
             </article>
 
             <article class="game-card game-connect4">
@@ -105,15 +109,15 @@
                 <span class="art-disc d1"></span>
                 <span class="art-disc d2"></span>
               </div>
-              <p class="game-tag">Turn-based · Duel 7×6</p>
-              <h3>Empat Sejajar</h3>
-              <p class="game-desc">Jatuhkan keping bergantian di papan 7×6. Susun empat sejajar horizontal, vertikal, atau diagonal sebelum lawan.</p>
+              <p class="game-tag">Turn-based · 7×6 duel</p>
+              <h3>Connect Four</h3>
+              <p class="game-desc">Drop discs alternately on a 7×6 board. Line up four in a row horizontally, vertically, or diagonally before your opponent.</p>
               <ul class="game-points">
-                <li>2 pemain atau lawan bot</li>
-                <li>Bot 3 tingkat: Mudah, Sedang, Sulit</li>
-                <li>Seri dan pemenang dicek server</li>
+                <li>2 players or versus a bot</li>
+                <li>3 bot levels: Easy, Medium, Hard</li>
+                <li>Draws and winners checked by the server</li>
               </ul>
-              <button id="pick-connect4" class="btn" type="button">Main Empat Sejajar</button>
+              <button id="pick-connect4" class="btn" type="button">Play Connect Four</button>
             </article>
 
             <article class="game-card game-kata">
@@ -123,15 +127,15 @@
                 <span class="art-tile t3">T</span>
                 <span class="art-tile t4">?</span>
               </div>
-              <p class="game-tag">Party · Tebak kata</p>
-              <h3>Kata Rahasia</h3>
-              <p class="game-desc">Tebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf. Semua pemain di room menebak bersamaan.</p>
+              <p class="game-tag">Party · Word guess</p>
+              <h3>Secret Word</h3>
+              <p class="game-desc">Guess an Indonesian secret word from a clue and letter pattern. Everyone in the room guesses at the same time.</p>
               <ul class="game-points">
-                <li>5 ronde, 60 detik per ronde</li>
-                <li>Banyak pemain dalam satu room</li>
-                <li>Benar +10, maks 3 salah per ronde</li>
+                <li>5 rounds, 60 seconds per round</li>
+                <li>Many players in one room</li>
+                <li>Correct +10, max 3 wrong guesses per round</li>
               </ul>
-              <button id="pick-kata" class="btn" type="button">Main Kata Rahasia</button>
+              <button id="pick-kata" class="btn" type="button">Play Secret Word</button>
             </article>
 
             <article class="game-card game-barrier">
@@ -141,15 +145,15 @@
                 <span class="art-wall w1"></span>
                 <span class="art-wall w2"></span>
               </div>
-              <p class="game-tag">Turn-based · Duel papan</p>
+              <p class="game-tag">Turn-based · Board duel</p>
               <h3>Barrier</h3>
-              <p class="game-desc">Jadilah yang pertama membawa pionmu ke sisi lawan. Tiap giliran jalan satu kotak atau pasang penghalang untuk memutar arah lawan.</p>
+              <p class="game-desc">Be the first to bring your pawn to the opponent's side. Each turn, move one square or place a barrier to block the opponent's path.</p>
               <ul class="game-points">
-                <li>2 pemain atau bot saat solo</li>
-                <li>Mode Cepat 7×7 atau Klasik 9×9</li>
-                <li>Penghalang dijalankan di server</li>
+                <li>2 players, or a bot when solo</li>
+                <li>Quick 7×7 or Classic 9×9 mode</li>
+                <li>Barriers enforced by the server</li>
               </ul>
-              <button id="pick-barrier" class="btn" type="button">Main Barrier</button>
+              <button id="pick-barrier" class="btn" type="button">Play Barrier</button>
             </article>
 
             <article class="game-card game-boxdot">
@@ -159,52 +163,52 @@
                 <span class="bd-line l1"></span>
                 <span class="bd-line l2"></span>
               </div>
-              <p class="game-tag">Klasik · Dots and Boxes</p>
+              <p class="game-tag">Classic · Dots and Boxes</p>
               <h3>Box &amp; Dot</h3>
-              <p class="game-desc">Tarik garis antar titik bersebelahan. Setiap kotak 1×1 yang tertutup jadi milikmu dan kamu jalan lagi. Kotak terbanyak menang!</p>
+              <p class="game-desc">Draw lines between neighbouring dots. Every 1×1 box you close becomes yours and you move again. Most boxes wins!</p>
               <ul class="game-points">
-                <li>2 pemain, 3 pemain, atau 3–4 pemain</li>
-                <li>Kotak 3×3 sampai 8×8</li>
-                <li>Bot saat solo untuk mode 2 pemain</li>
+                <li>2 players, 3 players, or 3–4 players</li>
+                <li>Boards from 3×3 up to 8×8 boxes</li>
+                <li>Bot when solo in 2-player modes</li>
               </ul>
-              <button id="pick-boxdot" class="btn" type="button">Main Box &amp; Dot</button>
+              <button id="pick-boxdot" class="btn" type="button">Play Box &amp; Dot</button>
             </article>
           </div>
 
-          <p class="home-foot">Room mengikuti Activity instance. Ganti game kapan pun lewat tombol <strong>← Home</strong>, atau buka lagi game yang sama untuk lanjut.</p>
+          <p class="home-foot">Rooms follow the Activity instance. Switch games anytime via the <strong>← Home</strong>, or reopen the same game to continue.</p>
         </section>
 
         <div id="set-view" hidden>
           <section id="lobby" class="lobby panel" aria-labelledby="lobby-title">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja tunggu SET</p>
-                <h2 id="lobby-title">Siap cari tiga?</h2>
-                <p class="lobby-desc">Pilih Solo atau Multiplayer. Hanya host yang bisa mulai; host ditandai di daftar pemain.</p>
+                <p class="kicker">SET waiting table</p>
+                <h2 id="lobby-title">Ready to find three?</h2>
+                <p class="lobby-desc">Choose Solo or Multiplayer. Only the host can start; the host is marked in the player list.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>Tiga kartu</span>
-                <span>Satu SET</span>
-                <span>Pertama menang</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>Three cards</span>
+                <span>One SET</span>
+                <span>First to win</span>
               </div>
             </div>
 
             <div class="lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain terhubung</h2>
+                <h2>Connected players</h2>
                 <ul id="lobby-players" class="players"></ul>
               </div>
 
               <div class="lobby-card lobby-mode-card">
                 <label id="mode-wrap" class="mode-wrap" for="mode-select">
                   <span>Mode</span>
-                  <select id="mode-select" class="mode-select" aria-label="Mode permainan">
-                    <option value="easy">Mudah</option>
-                    <option value="medium" selected>Sedang</option>
-                    <option value="hard">Sulit</option>
+                  <select id="mode-select" class="mode-select" aria-label="Game mode">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
                   </select>
                 </label>
-                <p id="mode-blurb" class="help mode-blurb">81 kartu · target 10 set</p>
+                <p id="mode-blurb" class="help mode-blurb">81 cards · first to 10 sets</p>
               </div>
             </div>
 
@@ -219,63 +223,63 @@
               <section class="board-wrap">
                 <div class="board-shell">
                   <div class="board-topline">
-                    <span class="table-label">Meja kartu</span>
-                    <span id="mode-badge" class="mode-badge">Sedang</span>
+                    <span class="table-label">Card table</span>
+                    <span id="mode-badge" class="mode-badge">Medium</span>
                   </div>
                   <div id="board" class="board" aria-label="SET board" role="group"></div>
                 </div>
 
                 <div id="reaction-bar" class="reaction-bar" hidden>
-                  <span class="reaction-label">Reaksi</span>
-                  <button type="button" class="reaction-btn" data-emoji="🔥" aria-label="Kirim reaksi api">🔥</button>
-                  <button type="button" class="reaction-btn" data-emoji="👏" aria-label="Kirim reaksi tepuk tangan">👏</button>
-                  <button type="button" class="reaction-btn" data-emoji="😄" aria-label="Kirim reaksi senang">😄</button>
-                  <button type="button" class="reaction-btn" data-emoji="🤯" aria-label="Kirim reaksi takjub">🤯</button>
-                  <button type="button" class="reaction-btn" data-emoji="🧠" aria-label="Kirim reaksi otak">🧠</button>
-                  <button type="button" class="reaction-btn" data-emoji="💀" aria-label="Kirim reaksi skull">💀</button>
+                  <span class="reaction-label">Reactions</span>
+                  <button type="button" class="reaction-btn" data-emoji="🔥" aria-label="Send fire reaction">🔥</button>
+                  <button type="button" class="reaction-btn" data-emoji="👏" aria-label="Send clap reaction">👏</button>
+                  <button type="button" class="reaction-btn" data-emoji="😄" aria-label="Send happy reaction">😄</button>
+                  <button type="button" class="reaction-btn" data-emoji="🤯" aria-label="Send amazed reaction">🤯</button>
+                  <button type="button" class="reaction-btn" data-emoji="🧠" aria-label="Send brain reaction">🧠</button>
+                  <button type="button" class="reaction-btn" data-emoji="💀" aria-label="Send skull reaction">💀</button>
                 </div>
 
                 <div class="actions">
-                  <button id="clear" class="btn ghost" type="button">Bersihkan</button>
-                  <button id="hint" class="btn ghost" type="button" title="Tampilkan satu SET (sekali per hari)">Hint</button>
-                  <button id="reshuffle" class="btn" type="button" title="Acak ulang papan saat macet (host saja)" disabled>Reshuffle</button>
-                  <button id="leave" class="btn ghost" type="button" hidden>Kembali ke lobby</button>
+                  <button id="clear" class="btn ghost" type="button">Clear</button>
+                  <button id="hint" class="btn ghost" type="button" title="Show one SET (once per day)">Hint</button>
+                  <button id="reshuffle" class="btn" type="button" title="Reshuffle the board when stuck (host only)" disabled>Reshuffle</button>
+                  <button id="leave" class="btn ghost" type="button" hidden>Back to lobby</button>
                 </div>
               </section>
 
               <aside class="side">
                 <div class="panel panel-tabs">
-                  <div class="tabs" role="tablist" aria-label="Panel samping">
-                    <button id="tab-players" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-players">Pemain</button>
-                    <button id="tab-leaderboard" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-leaderboard">Papan skor</button>
+                  <div class="tabs" role="tablist" aria-label="Side panel">
+                    <button id="tab-players" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-players">Players</button>
+                    <button id="tab-leaderboard" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-leaderboard">Leaderboard</button>
                   </div>
                   <div id="panel-players" role="tabpanel" aria-labelledby="tab-players">
                     <ul id="players" class="players"></ul>
                     <div id="history-wrap" hidden>
-                      <h2 class="history-title">Riwayat ronde</h2>
+                      <h2 class="history-title">Round history</h2>
                       <ul id="history" class="players"></ul>
                     </div>
                   </div>
                   <div id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
-                    <div class="tabs tabs-sub" role="tablist" aria-label="Mode papan skor">
-                      <button class="tab lb-mode" data-mode="easy" type="button" role="tab" aria-selected="false">Mudah</button>
-                      <button class="tab lb-mode active" data-mode="medium" type="button" role="tab" aria-selected="true">Sedang</button>
-                      <button class="tab lb-mode" data-mode="hard" type="button" role="tab" aria-selected="false">Sulit</button>
+                    <div class="tabs tabs-sub" role="tablist" aria-label="Leaderboard mode">
+                      <button class="tab lb-mode" data-mode="easy" type="button" role="tab" aria-selected="false">Easy</button>
+                      <button class="tab lb-mode active" data-mode="medium" type="button" role="tab" aria-selected="true">Medium</button>
+                      <button class="tab lb-mode" data-mode="hard" type="button" role="tab" aria-selected="false">Hard</button>
                     </div>
-                    <p class="help panel-note">Skor total sepanjang waktu per mode.</p>
+                    <p class="help panel-note">All-time total scores per mode.</p>
                     <ul id="leaderboard" class="players"></ul>
                   </div>
                 </div>
                 <div class="panel panel-help">
-                  <h2>Cara main</h2>
-                  <p><strong>Pilih 3 kartu.</strong> Sebuah SET berarti setiap fitur <em>sama semua</em> atau <em>beda semua</em>.</p>
+                  <h2>How to play</h2>
+                  <p><strong>Pick 3 cards.</strong> A SET means every feature is <em>all the same</em> or <em>all different</em>.</p>
                   <ul class="legend">
-                    <li><span>bentuk</span> diamond / oval / squiggle</li>
-                    <li><span>warna</span> merah / hijau / ungu</li>
-                    <li><span>isi</span> solid / garis / kosong</li>
-                    <li><span>jumlah</span> 1 / 2 / 3</li>
+                    <li><span>shape</span> diamond / oval / squiggle</li>
+                    <li><span>color</span> red / green / purple</li>
+                    <li><span>fill</span> solid / striped / empty</li>
+                    <li><span>count</span> 1 / 2 / 3</li>
                   </ul>
-                  <p class="help"><strong>Hint</strong> menunjukkan satu SET per hari. <strong>Deck</strong> menghitung kartu tersisa. Keyboard: 1-9, 0, -, = pilih kartu; <kbd>Esc</kbd> bersihkan; <kbd>H</kbd> hint; <kbd>R</kbd> reshuffle (host saja).</p>
+                  <p class="help"><strong>Hint</strong> shows one SET per day. <strong>Deck</strong> counts the cards left. Keyboard: 1-9, 0, -, = pick cards; <kbd>Esc</kbd> clear; <kbd>H</kbd> hint; <kbd>R</kbd> reshuffle (host only).</p>
                 </div>
               </aside>
             </div>
@@ -286,40 +290,40 @@
           <section id="yz-lobby" class="yz-lobby panel">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja dadu</p>
+                <p class="kicker">Dice table</p>
                 <h2 id="yz-title">Yahtzee Versus</h2>
-                <p class="lobby-desc">Lempar 5 dadu, tahan yang bagus, isi 13 kategori. Semua pemain di room ini ikut serta — 2, 3, atau lebih.</p>
+                <p class="lobby-desc">Roll 5 dice, hold the good ones, fill 13 categories. Everyone in this room plays — 2, 3, or more.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>5 dadu</span>
-                <span>3 lemparan</span>
-                <span>13 kategori</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>5 dice</span>
+                <span>3 rolls</span>
+                <span>13 categories</span>
               </div>
             </div>
 
             <div class="lobby-grid yz-lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain di room</h2>
+                <h2>Players in room</h2>
                 <ul id="yz-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
-                <h2>Lawan Bot</h2>
-                <p class="help">Giliran bergantian, 3 lemparan per giliran. Pilih kesulitan bot lalu tambahkan; bot main otomatis di gilirannya.</p>
+                <h2>Bot opponent</h2>
+                <p class="help">Turns rotate, 3 rolls per turn. Pick a bot difficulty and add it; the bot plays automatically on its turn.</p>
                 <div class="yz-bot-row">
                   <label class="mode-wrap" for="yz-bot-difficulty">
-                    <span>Kesulitan</span>
-                    <select id="yz-bot-difficulty" class="mode-select" aria-label="Kesulitan bot">
-                      <option value="easy">Mudah</option>
-                      <option value="medium" selected>Sedang</option>
-                      <option value="hard">Sulit</option>
+                    <span>Difficulty</span>
+                    <select id="yz-bot-difficulty" class="mode-select" aria-label="Bot difficulty">
+                      <option value="easy">Easy</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="hard">Hard</option>
                     </select>
                   </label>
-                  <button id="yz-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                  <button id="yz-add-bot" class="btn ghost" type="button" disabled>Add Bot</button>
                 </div>
-                <button id="yz-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
-                <p id="yz-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
-                <button id="yz-start" class="btn" type="button" disabled>Mulai Yahtzee</button>
-                <p id="yz-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+                <button id="yz-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Remove Bot</button>
+                <p id="yz-bot-note" class="help yz-bot-note">Only the host can add a bot.</p>
+                <button id="yz-start" class="btn" type="button" disabled>Start Yahtzee</button>
+                <p id="yz-start-note" class="help yz-start-note">Only the host can start.</p>
               </div>
             </div>
           </section>
@@ -328,29 +332,29 @@
             <div class="yz-layout">
               <div class="yz-main">
                 <div id="yz-result" class="yz-result" hidden>
-                  <p class="yz-result-kicker">Game selesai</p>
-                  <h2 id="yz-result-title">Pemenang!</h2>
+                  <p class="yz-result-kicker">Game over</p>
+                  <h2 id="yz-result-title">Winner!</h2>
                   <p id="yz-result-sub" class="yz-result-sub"></p>
                   <div class="yz-result-actions">
-                    <button id="yz-again" class="btn" type="button" hidden>Main lagi</button>
-                    <p id="yz-wait" class="help" hidden>Menunggu host memulai ronde baru...</p>
+                    <button id="yz-again" class="btn" type="button" hidden>Play again</button>
+                    <p id="yz-wait" class="help" hidden>Waiting for the host to start a new round...</p>
                   </div>
                 </div>
 
                 <div class="yz-table">
                   <div class="yz-turn-row">
                     <div>
-                      <p class="yz-turn-label">Giliran</p>
+                      <p class="yz-turn-label">Turn</p>
                       <h2 id="yz-turn-name">–</h2>
                     </div>
-                    <span id="yz-rolls" class="mode-badge">Belum lempar</span>
+                    <span id="yz-rolls" class="mode-badge">Not rolled yet</span>
                   </div>
 
-                  <div id="yz-dice" class="yz-dice" role="group" aria-label="Dadu Yahtzee"></div>
+                  <div id="yz-dice" class="yz-dice" role="group" aria-label="Yahtzee dice"></div>
 
                   <div class="yz-controls">
-                    <button id="yz-roll" class="btn" type="button" disabled>Lempar Dadu</button>
-                    <p id="yz-hint" class="help yz-hint">Menunggu pemain...</p>
+                    <button id="yz-roll" class="btn" type="button" disabled>Roll Dice</button>
+                    <p id="yz-hint" class="help yz-hint">Waiting for players...</p>
                   </div>
                 </div>
               </div>
@@ -358,19 +362,19 @@
               <div class="yz-card-wrap panel">
                 <div class="yz-card-head">
                   <div>
-                    <p class="kicker">Skor</p>
+                    <p class="kicker">Score</p>
                     <h2>Scorecard</h2>
                   </div>
-                  <span id="yz-players-count" class="mode-badge">0 pemain</span>
+                  <span id="yz-players-count" class="mode-badge">0 players</span>
                 </div>
                 <div class="yz-table-scroll">
-                  <table id="yz-scorecard" class="yz-scorecard" aria-label="Tabel skor Yahtzee">
+                  <table id="yz-scorecard" class="yz-scorecard" aria-label="Yahtzee scorecard">
                     <thead id="yz-score-head"></thead>
                     <tbody id="yz-score-body"></tbody>
                     <tfoot id="yz-score-foot"></tfoot>
                   </table>
                 </div>
-                <p class="help yz-card-note">Klik angka + di kolommu untuk mengisi kategori. Geser tabel kalau pemain banyak.</p>
+                <p class="help yz-card-note">Click the + number in your column to fill a category. Scroll the table when there are many players.</p>
               </div>
             </div>
           </section>
@@ -380,40 +384,40 @@
           <section id="c4-lobby" class="yz-lobby panel">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja keping</p>
-                <h2 id="c4-title">Empat Sejajar</h2>
-                <p class="lobby-desc">Jatuhkan keping bergantian di papan 7×6. Siapa yang lebih dulu menyusun empat sejajar — horizontal, vertikal, atau diagonal — menang.</p>
+                <p class="kicker">Disc table</p>
+                <h2 id="c4-title">Connect Four</h2>
+                <p class="lobby-desc">Drop discs alternately on a 7×6 board. Whoever lines up four in a row first — horizontally, vertically, or diagonally — wins.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>Papan 7×6</span>
-                <span>Empat sejajar</span>
-                <span>2 pemain atau bot</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>7×6 board</span>
+                <span>Four in a row</span>
+                <span>2 players or a bot</span>
               </div>
             </div>
 
             <div class="lobby-grid yz-lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain di room</h2>
+                <h2>Players in room</h2>
                 <ul id="c4-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
-                <h2>Lawan Bot</h2>
-                <p class="help">Kamu jalan pertama melawan bot. Pilih kesulitan lalu tambahkan; bot hanya bisa diatur di lobby.</p>
+                <h2>Bot opponent</h2>
+                <p class="help">You move first against the bot. Pick a difficulty and add it; bots can only be set up in the lobby.</p>
                 <div class="yz-bot-row">
                   <label class="mode-wrap" for="c4-bot-difficulty">
-                    <span>Kesulitan</span>
-                    <select id="c4-bot-difficulty" class="mode-select" aria-label="Kesulitan bot Empat Sejajar">
-                      <option value="easy">Mudah</option>
-                      <option value="medium" selected>Sedang</option>
-                      <option value="hard">Sulit</option>
+                    <span>Difficulty</span>
+                    <select id="c4-bot-difficulty" class="mode-select" aria-label="Connect Four bot difficulty">
+                      <option value="easy">Easy</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="hard">Hard</option>
                     </select>
                   </label>
-                  <button id="c4-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                  <button id="c4-add-bot" class="btn ghost" type="button" disabled>Add Bot</button>
                 </div>
-                <button id="c4-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
-                <p id="c4-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
-                <button id="c4-start" class="btn" type="button" disabled>Mulai Empat Sejajar</button>
-                <p id="c4-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+                <button id="c4-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Remove Bot</button>
+                <p id="c4-bot-note" class="help yz-bot-note">Only the host can add a bot.</p>
+                <button id="c4-start" class="btn" type="button" disabled>Start Connect Four</button>
+                <p id="c4-start-note" class="help yz-start-note">Only the host can start.</p>
               </div>
             </div>
           </section>
@@ -421,27 +425,27 @@
           <section id="c4-game" hidden>
             <div class="c4-wrap">
               <div id="c4-result" class="yz-result c4-result" hidden>
-                <p class="yz-result-kicker">Game selesai</p>
-                <h2 id="c4-result-title">Pemenang!</h2>
+                <p class="yz-result-kicker">Game over</p>
+                <h2 id="c4-result-title">Winner!</h2>
                 <p id="c4-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
-                  <button id="c4-again" class="btn" type="button" hidden>Main lagi</button>
-                  <button id="c4-to-lobby" class="btn ghost" type="button" hidden>Kembali ke Lobby</button>
+                  <button id="c4-again" class="btn" type="button" hidden>Play again</button>
+                  <button id="c4-to-lobby" class="btn ghost" type="button" hidden>Back to Lobby</button>
                 </div>
-                <p id="c4-wait" class="help c4-wait" hidden>Menunggu host memulai ronde baru atau kembali ke lobby...</p>
+                <p id="c4-wait" class="help c4-wait" hidden>Waiting for the host to start a new round or return to the lobby...</p>
               </div>
 
               <div class="yz-table c4-table">
                 <div class="yz-turn-row">
                   <div>
-                    <p class="yz-turn-label">Giliran</p>
+                    <p class="yz-turn-label">Turn</p>
                     <h2 id="c4-turn-name">–</h2>
                   </div>
-                  <span id="c4-turn-badge" class="mode-badge">Menunggu</span>
+                  <span id="c4-turn-badge" class="mode-badge">Waiting</span>
                 </div>
-                <ul id="c4-players" class="c4-players" aria-label="Pemain Empat Sejajar"></ul>
-                <div id="c4-board" class="c4-board" role="group" aria-label="Papan Empat Sejajar: pilih kolom untuk menjatuhkan keping"></div>
-                <p id="c4-hint" class="help yz-hint c4-hint">Menunggu pemain...</p>
+                <ul id="c4-players" class="c4-players" aria-label="Connect Four players"></ul>
+                <div id="c4-board" class="c4-board" role="group" aria-label="Connect Four board: pick a column to drop a disc"></div>
+                <p id="c4-hint" class="help yz-hint c4-hint">Waiting for players...</p>
               </div>
             </div>
           </section>
@@ -451,52 +455,52 @@
           <section id="br-lobby" class="yz-lobby panel">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja strategi</p>
+                <p class="kicker">Strategy table</p>
                 <h2 id="br-title">Barrier</h2>
-                <p class="lobby-desc">Bawa pionmu ke sisi lawan. Setiap giliran kamu boleh jalan satu kotak atau memasang satu penghalang untuk memblokir jalur lawan.</p>
+                <p class="lobby-desc">Bring your pawn to the opponent's side. Each turn you may move one square or place one barrier to block the opponent's path.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>Papan 7×7 atau 9×9</span>
-                <span>6 atau 10 penghalang</span>
-                <span>2 pemain atau bot</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>7×7 or 9×9 board</span>
+                <span>6 or 10 barriers</span>
+                <span>2 players or a bot</span>
               </div>
             </div>
 
             <div class="lobby-grid yz-lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain di room</h2>
+                <h2>Players in room</h2>
                 <ul id="br-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
                 <h2>Mode</h2>
-                <p class="help">Cepat: 7×7, 6 penghalang. Klasik: 9×9, 10 penghalang.</p>
+                <p class="help">Quick: 7×7, 6 barriers. Classic: 9×9, 10 barriers.</p>
                 <label class="mode-wrap" for="br-mode-select">
-                  <span>Papan</span>
-                  <select id="br-mode-select" class="mode-select" aria-label="Mode papan Barrier" disabled>
-                    <option value="cepat" selected>Cepat 7×7</option>
-                    <option value="klasik">Klasik 9×9</option>
+                  <span>Board</span>
+                  <select id="br-mode-select" class="mode-select" aria-label="Barrier board mode" disabled>
+                    <option value="cepat" selected>Quick 7×7</option>
+                    <option value="klasik">Classic 9×9</option>
                   </select>
                 </label>
-                <p id="br-mode-note" class="help">Menghubungkan...</p>
+                <p id="br-mode-note" class="help">Connecting...</p>
 
-                <h2>Lawan Bot</h2>
-                <p class="help">Bot bisa dipakai saat kamu sendirian. Tambahkan bot untuk main sendiri.</p>
+                <h2>Bot opponent</h2>
+                <p class="help">A bot can be used when you are alone. Add a bot to play solo.</p>
                 <div class="yz-bot-row">
                   <label class="mode-wrap" for="br-bot-difficulty">
-                    <span>Kesulitan</span>
-                    <select id="br-bot-difficulty" class="mode-select" aria-label="Kesulitan bot Barrier" disabled>
-                      <option value="easy">Mudah</option>
-                      <option value="medium" selected>Sedang</option>
-                      <option value="hard">Sulit</option>
+                    <span>Difficulty</span>
+                    <select id="br-bot-difficulty" class="mode-select" aria-label="Barrier bot difficulty" disabled>
+                      <option value="easy">Easy</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="hard">Hard</option>
                     </select>
                   </label>
-                  <button id="br-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                  <button id="br-add-bot" class="btn ghost" type="button" disabled>Add Bot</button>
                 </div>
-                <button id="br-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
-                <p id="br-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
+                <button id="br-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Remove Bot</button>
+                <p id="br-bot-note" class="help yz-bot-note">Only the host can add a bot.</p>
 
-                <button id="br-start" class="btn" type="button" disabled>Mulai Barrier</button>
-                <p id="br-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+                <button id="br-start" class="btn" type="button" disabled>Start Barrier</button>
+                <p id="br-start-note" class="help yz-start-note">Only the host can start.</p>
               </div>
             </div>
           </section>
@@ -504,38 +508,38 @@
           <section id="br-game" hidden>
             <div class="c4-wrap br-wrap">
               <div id="br-result" class="yz-result c4-result" hidden>
-                <p class="yz-result-kicker">Game selesai</p>
-                <h2 id="br-result-title">Pemenang!</h2>
+                <p class="yz-result-kicker">Game over</p>
+                <h2 id="br-result-title">Winner!</h2>
                 <p id="br-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
-                  <button id="br-again" class="btn" type="button" hidden>Main lagi</button>
-                  <button id="br-to-lobby" class="btn ghost" type="button" hidden>Kembali ke Lobby</button>
+                  <button id="br-again" class="btn" type="button" hidden>Play again</button>
+                  <button id="br-to-lobby" class="btn ghost" type="button" hidden>Back to Lobby</button>
                 </div>
-                <p id="br-wait" class="help c4-wait" hidden>Menunggu host memulai ronde baru atau kembali ke lobby...</p>
+                <p id="br-wait" class="help c4-wait" hidden>Waiting for the host to start a new round or return to the lobby...</p>
               </div>
 
               <div class="yz-table c4-table">
                 <div class="yz-turn-row">
                   <div>
-                    <p class="yz-turn-label">Giliran</p>
+                    <p class="yz-turn-label">Turn</p>
                     <h2 id="br-turn-name">–</h2>
                   </div>
-                  <span id="br-turn-badge" class="mode-badge">Menunggu</span>
+                  <span id="br-turn-badge" class="mode-badge">Waiting</span>
                 </div>
-                <ul id="br-players" class="c4-players" aria-label="Pemain Barrier"></ul>
+                <ul id="br-players" class="c4-players" aria-label="Barrier players"></ul>
 
-                <div id="br-board" class="br-board" role="group" aria-label="Papan Barrier"></div>
+                <div id="br-board" class="br-board" role="group" aria-label="Barrier board"></div>
 
-                <div class="br-controls" role="toolbar" aria-label="Kontrol langkah">
-                  <button id="br-mode-move" class="btn br-mode-btn active" type="button">🚶 Jalan</button>
-                  <button id="br-mode-wall" class="btn ghost br-mode-btn" type="button">🧱 Penghalang</button>
+                <div class="br-controls" role="toolbar" aria-label="Move controls">
+                  <button id="br-mode-move" class="btn br-mode-btn active" type="button">🚶 Move</button>
+                  <button id="br-mode-wall" class="btn ghost br-mode-btn" type="button">🧱 Barrier</button>
                   <div class="br-wall-orient">
                     <button id="br-wall-h" class="btn br-wall-btn active" type="button">═</button>
                     <button id="br-wall-v" class="btn br-wall-btn" type="button">║</button>
                   </div>
                 </div>
 
-                <p id="br-hint" class="help yz-hint c4-hint">Menunggu pemain...</p>
+                <p id="br-hint" class="help yz-hint c4-hint">Waiting for players...</p>
               </div>
             </div>
           </section>
@@ -545,55 +549,55 @@
           <section id="bd-lobby" class="yz-lobby panel">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja kotak</p>
+                <p class="kicker">Box table</p>
                 <h2 id="bd-title">Box &amp; Dot</h2>
-                <p class="lobby-desc">Dots and Boxes klasik: tarik satu garis antar dua titik bersebelahan tiap giliran. Kalau garismu menutup kotak 1×1, kotak itu jadi milikmu dan kamu jalan lagi. Kotak terbanyak saat papan penuh menang.</p>
+                <p class="lobby-desc">Classic Dots and Boxes: draw one line between two neighbouring dots each turn. If your line closes a 1×1 box, you own it and move again. Most boxes when the board is full wins.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>Kotak 3×3 sampai 8×8</span>
-                <span>2, 3, atau 4 pemain</span>
-                <span>Kotak terbanyak menang</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>Boards from 3×3 up to 8×8 boxes</span>
+                <span>2, 3, or 4 players</span>
+                <span>Most boxes wins</span>
               </div>
             </div>
 
             <div class="lobby-grid yz-lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain di room</h2>
+                <h2>Players in room</h2>
                 <ul id="bd-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
                 <h2>Mode</h2>
-                <p class="help">Kecil 3×3, Sedang 4×4, Besar 5×5 kotak (2 pemain). Trio 6×6 kotak (3 pemain). Pesta 8×8 kotak (3–4 pemain).</p>
+                <p class="help">Small 3×3, Medium 4×4, Large 5×5 boxes (2 players). Trio 6×6 boxes (3 players). Party 8×8 boxes (3–4 players).</p>
                 <label class="mode-wrap" for="bd-mode-select">
-                  <span>Papan</span>
-                  <select id="bd-mode-select" class="mode-select" aria-label="Mode papan Box and Dot" disabled>
-                    <option value="kecil">Kecil · 3×3 kotak · 2 pemain</option>
-                    <option value="sedang" selected>Sedang · 4×4 kotak · 2 pemain</option>
-                    <option value="besar">Besar · 5×5 kotak · 2 pemain</option>
-                    <option value="trio">Trio · 6×6 kotak · 3 pemain</option>
-                    <option value="pesta">Pesta · 8×8 kotak · 3–4 pemain</option>
+                  <span>Board</span>
+                  <select id="bd-mode-select" class="mode-select" aria-label="Box and Dot board mode" disabled>
+                    <option value="kecil">Small · 3×3 boxes · 2 players</option>
+                    <option value="sedang" selected>Medium · 4×4 boxes · 2 players</option>
+                    <option value="besar">Large · 5×5 boxes · 2 players</option>
+                    <option value="trio">Trio · 6×6 boxes · 3 players</option>
+                    <option value="pesta">Party · 8×8 boxes · 3–4 players</option>
                   </select>
                 </label>
-                <p id="bd-mode-note" class="help">Menghubungkan...</p>
+                <p id="bd-mode-note" class="help">Connecting...</p>
 
-                <h2>Lawan Bot</h2>
-                <p class="help">Bot bisa dipakai saat kamu sendirian di mode 2 pemain.</p>
+                <h2>Bot opponent</h2>
+                <p class="help">A bot can be used when you are alone in a 2-player mode.</p>
                 <div class="yz-bot-row">
                   <label class="mode-wrap" for="bd-bot-difficulty">
-                    <span>Kesulitan</span>
-                    <select id="bd-bot-difficulty" class="mode-select" aria-label="Kesulitan bot Box and Dot" disabled>
-                      <option value="easy">Mudah</option>
-                      <option value="medium" selected>Sedang</option>
-                      <option value="hard">Sulit</option>
+                    <span>Difficulty</span>
+                    <select id="bd-bot-difficulty" class="mode-select" aria-label="Box and Dot bot difficulty" disabled>
+                      <option value="easy">Easy</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="hard">Hard</option>
                     </select>
                   </label>
-                  <button id="bd-add-bot" class="btn ghost" type="button" disabled>Tambah Bot</button>
+                  <button id="bd-add-bot" class="btn ghost" type="button" disabled>Add Bot</button>
                 </div>
-                <button id="bd-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Hapus Bot</button>
-                <p id="bd-bot-note" class="help yz-bot-note">Hanya host yang bisa menambah bot.</p>
+                <button id="bd-remove-bot" class="btn ghost yz-remove-bot" type="button" hidden>Remove Bot</button>
+                <p id="bd-bot-note" class="help yz-bot-note">Only the host can add a bot.</p>
 
-                <button id="bd-start" class="btn" type="button" disabled>Mulai Box &amp; Dot</button>
-                <p id="bd-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+                <button id="bd-start" class="btn" type="button" disabled>Start Box &amp; Dot</button>
+                <p id="bd-start-note" class="help yz-start-note">Only the host can start.</p>
               </div>
             </div>
           </section>
@@ -601,29 +605,29 @@
           <section id="bd-game" hidden>
             <div class="c4-wrap br-wrap">
               <div id="bd-result" class="yz-result c4-result" hidden>
-                <p class="yz-result-kicker">Game selesai</p>
-                <h2 id="bd-result-title">Pemenang!</h2>
+                <p class="yz-result-kicker">Game over</p>
+                <h2 id="bd-result-title">Winner!</h2>
                 <p id="bd-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
-                  <button id="bd-again" class="btn" type="button" hidden>Main lagi</button>
-                  <button id="bd-to-lobby" class="btn ghost" type="button" hidden>Kembali ke Lobby</button>
+                  <button id="bd-again" class="btn" type="button" hidden>Play again</button>
+                  <button id="bd-to-lobby" class="btn ghost" type="button" hidden>Back to Lobby</button>
                 </div>
-                <p id="bd-wait" class="help c4-wait" hidden>Menunggu host memulai ronde baru atau kembali ke lobby...</p>
+                <p id="bd-wait" class="help c4-wait" hidden>Waiting for the host to start a new round or return to the lobby...</p>
               </div>
 
               <div class="yz-table c4-table">
                 <div class="yz-turn-row">
                   <div>
-                    <p class="yz-turn-label">Giliran</p>
+                    <p class="yz-turn-label">Turn</p>
                     <h2 id="bd-turn-name">–</h2>
                   </div>
-                  <span id="bd-turn-badge" class="mode-badge">Menunggu</span>
+                  <span id="bd-turn-badge" class="mode-badge">Waiting</span>
                 </div>
-                <ul id="bd-players" class="c4-players bd-players" aria-label="Pemain Box and Dot"></ul>
+                <ul id="bd-players" class="c4-players bd-players" aria-label="Box and Dot players"></ul>
 
-                <div id="bd-board" class="bd-board" role="group" aria-label="Papan Box and Dot"></div>
+                <div id="bd-board" class="bd-board" role="group" aria-label="Box and Dot board"></div>
 
-                <p id="bd-hint" class="help yz-hint c4-hint">Menunggu pemain...</p>
+                <p id="bd-hint" class="help yz-hint c4-hint">Waiting for players...</p>
               </div>
             </div>
           </section>
@@ -633,27 +637,27 @@
           <section id="kata-lobby" class="yz-lobby panel">
             <div class="lobby-hero">
               <div>
-                <p class="kicker">Meja kata</p>
-                <h2 id="kata-title">Kata Rahasia</h2>
-                <p class="lobby-desc">Tebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf. Semua pemain di room menebak bersamaan; yang benar lebih dulu mendapat poin.</p>
+                <p class="kicker">Word table</p>
+                <h2 id="kata-title">Secret Word</h2>
+                <p class="lobby-desc">Guess an Indonesian secret word from a clue and letter pattern. Everyone in the room guesses at the same time; the first correct guess scores.</p>
               </div>
-              <div class="lobby-rules" aria-label="Aturan singkat">
-                <span>5 ronde</span>
-                <span>60 detik per ronde</span>
-                <span>Benar +10</span>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>5 rounds</span>
+                <span>60 seconds per round</span>
+                <span>Correct +10</span>
               </div>
             </div>
 
             <div class="lobby-grid yz-lobby-grid">
               <div class="lobby-card">
-                <h2>Pemain di room</h2>
+                <h2>Players in room</h2>
                 <ul id="kata-lobby-players" class="players"></ul>
               </div>
               <div class="lobby-card yz-lobby-info">
-                <h2>Siap menebak?</h2>
-                <p class="help">Tiap ronde satu kata rahasia: huruf pertama terbuka, sisanya tersembunyi. Maksimal 3 tebakan salah per ronde, kesempatan direset tiap ronde.</p>
-                <button id="kata-start" class="btn" type="button" disabled>Mulai Kata Rahasia</button>
-                <p id="kata-start-note" class="help yz-start-note">Hanya host yang bisa memulai.</p>
+                <h2>Ready to guess?</h2>
+                <p class="help">Each round has one secret word: the first letter is revealed, the rest are hidden. Max 3 wrong guesses per round; attempts reset each round.</p>
+                <button id="kata-start" class="btn" type="button" disabled>Start Secret Word</button>
+                <p id="kata-start-note" class="help yz-start-note">Only the host can start.</p>
               </div>
             </div>
           </section>
@@ -662,35 +666,35 @@
             <div class="yz-layout">
               <div class="yz-main">
                 <div id="kata-result" class="yz-result kata-result" hidden>
-                  <p class="yz-result-kicker">Game selesai</p>
-                  <h2 id="kata-result-title">Pemenang!</h2>
+                  <p class="yz-result-kicker">Game over</p>
+                  <h2 id="kata-result-title">Winner!</h2>
                   <p id="kata-result-sub" class="yz-result-sub"></p>
                   <div class="yz-result-actions">
-                    <button id="kata-again" class="btn" type="button" hidden>Main lagi</button>
+                    <button id="kata-again" class="btn" type="button" hidden>Play again</button>
                   </div>
-                  <p id="kata-wait" class="help c4-wait" hidden>Menunggu host memulai game baru...</p>
+                  <p id="kata-wait" class="help c4-wait" hidden>Waiting for the host to start a new game...</p>
                 </div>
 
                 <div class="yz-table kata-table">
                   <div class="yz-turn-row">
                     <div>
-                      <p class="yz-turn-label">Ronde <span id="kata-round">1</span> / <span id="kata-rounds">5</span></p>
-                      <h2 id="kata-category">Kategori</h2>
+                      <p class="yz-turn-label">Round <span id="kata-round">1</span> / <span id="kata-rounds">5</span></p>
+                      <h2 id="kata-category">Category</h2>
                     </div>
                     <span id="kata-timer" class="mode-badge" aria-hidden="true">60s</span>
                   </div>
                   <div class="kata-timer-track" aria-hidden="true"><span id="kata-timer-bar" class="kata-timer-bar"></span></div>
                   <p id="kata-clue" class="kata-clue"></p>
-                  <div id="kata-pattern" class="kata-pattern" aria-label="Pola huruf kata rahasia"></div>
+                  <div id="kata-pattern" class="kata-pattern" aria-label="Secret word letter pattern"></div>
                   <div id="kata-reveal" class="kata-reveal" hidden>
-                    <p class="kata-reveal-label">Jawaban</p>
+                    <p class="kata-reveal-label">Answer</p>
                     <p id="kata-reveal-answer" class="kata-reveal-answer"></p>
                     <p id="kata-reveal-note" class="kata-reveal-note"></p>
                   </div>
                   <form id="kata-form" class="kata-form" autocomplete="off">
-                    <label class="sr-only" for="kata-input">Tebakan kata</label>
-                    <input id="kata-input" class="kata-input" type="text" name="guess" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Ketik tebakan..." disabled />
-                    <button id="kata-submit" class="btn" type="submit" disabled>Tebak</button>
+                    <label class="sr-only" for="kata-input">Word guess</label>
+                    <input id="kata-input" class="kata-input" type="text" name="guess" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Type a guess..." disabled />
+                    <button id="kata-submit" class="btn" type="submit" disabled>Guess</button>
                   </form>
                   <p id="kata-feedback" class="kata-feedback" role="status" aria-live="polite"></p>
                 </div>
@@ -699,13 +703,13 @@
               <div class="panel yz-card-wrap">
                 <div class="yz-card-head">
                   <div>
-                    <p class="kicker">Skor</p>
-                    <h2>Klasemen</h2>
+                    <p class="kicker">Score</p>
+                    <h2>Standings</h2>
                   </div>
-                  <span id="kata-players-count" class="mode-badge">0 pemain</span>
+                  <span id="kata-players-count" class="mode-badge">0 players</span>
                 </div>
                 <ol id="kata-standings" class="kata-standings"></ol>
-                <p class="help yz-card-note">Jawaban benar +10 poin. Maks 3 tebakan salah per ronde; kesempatan direset tiap ronde.</p>
+                <p class="help yz-card-note">Correct answer +10 points. Max 3 wrong guesses per round; attempts reset each round.</p>
               </div>
             </div>
           </section>
@@ -715,43 +719,43 @@
 
     <div id="result" class="result-overlay" hidden>
       <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1">
-        <p id="result-kicker" class="result-kicker">Ronde selesai</p>
-        <h2 id="result-title" class="result-title">Pemenang!</h2>
+        <p id="result-kicker" class="result-kicker">Round over</p>
+        <h2 id="result-title" class="result-title">Winner!</h2>
         <p id="result-subtitle" class="result-subtitle"></p>
 
         <div class="result-stats">
           <div class="stat">
-            <span>Durasi</span>
+            <span>Duration</span>
             <strong id="result-duration">–</strong>
           </div>
           <div class="stat">
-            <span>SET tercepat</span>
+            <span>Fastest SET</span>
             <strong id="result-fastest">–</strong>
             <small id="result-fastest-by"></small>
           </div>
           <div class="stat">
-            <span>Streak terpanjang</span>
+            <span>Longest streak</span>
             <strong id="result-streak">–</strong>
             <small id="result-streak-by"></small>
           </div>
         </div>
 
         <div class="result-standings-wrap">
-          <h3>Klasemen akhir</h3>
+          <h3>Final standings</h3>
           <ol id="result-standings" class="players result-standings"></ol>
         </div>
 
         <div id="result-actions" class="result-actions">
           <label id="again-mode-wrap" class="mode-wrap" hidden>
             <span>Mode</span>
-            <select id="again-mode-select" class="mode-select" aria-label="Mode untuk ronde berikutnya">
-              <option value="easy">Mudah</option>
-              <option value="medium" selected>Sedang</option>
-              <option value="hard">Sulit</option>
+            <select id="again-mode-select" class="mode-select" aria-label="Mode for the next round">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
             </select>
           </label>
-          <button id="again" class="btn" type="button" hidden>Main lagi</button>
-          <p id="result-wait" class="help result-wait" hidden>Menunggu host memulai ronde berikutnya...</p>
+          <button id="again" class="btn" type="button" hidden>Play again</button>
+          <p id="result-wait" class="help result-wait" hidden>Waiting for the host to start the next round...</p>
         </div>
       </section>
     </div>

@@ -1,9 +1,14 @@
 # RVP Board — Discord Activity
 
-Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Empat Sejajar** (connect-four duel), **Kata Rahasia** (word-guess party), **Barrier** (pawn duel), and **Box & Dot** (classic Dots and Boxes). Server is authoritative.
+Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Connect Four** (Empat Sejajar), **Secret Word** (Kata Rahasia), **Barrier** (pawn duel), and **Box & Dot** (classic Dots and Boxes). Server is authoritative.
+
+## Language (i18n)
+- Default UI language is **English**; the header dropdown (next to the music controls, `#lang-select`) switches to **Bahasa Indonesia** and back. The choice persists in `localStorage` (`rvp-lang`) and never resets game state — only text is re-rendered.
+- `client/src/i18n.js` uses English source strings as keys; `t(key, vars)` looks up the `id` dictionary with English fallback, `applyStatic()` translates static HTML text/attrs, `trServer()` localizes server notices/errors both directions, and `localizeName()` maps bot names (`Bot Mudah/Sedang/Sulit` ↔ `Easy/Medium/Hard Bot`).
+- Secret Word (Kata Rahasia) words, categories, and clues stay Indonesian in both languages. `/terms-of-service` and `/privacy-policy` are English.
 
 ## Home / game chooser
-- On launch, pick SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, or Box & Dot; each game has its own screen and WS room state
+- On launch, pick SET, Yahtzee, Connect Four, Secret Word, Barrier, or Box & Dot; each game has its own screen and WS room state
 - Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room (leaving an active Empat Sejajar seat forfeits)
 - Brand/HUD and page title follow the selected game
 - Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress and follows the screen: **lobby/home** plays the playlist (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop; each plays its full 8-bar loop then hands over to the next), **in-game** (all games while `playing`) plays one shared driving loop (`Fokus`), and **finish** plays one shared warm end loop (`Penutup`) for both winner and loser. All tracks share one constant tempo (96 BPM), so scene/track switches never change speed. The winner also hears a one-shot crowd cheer + fanfare (`playCheer`) on top of the finish music; the loser gets the same finish music without the cheer. Header controls: volume slider 0-100 (default 70) and a speaker icon button that mutes/unmutes music + sound effects (slash icon when muted). Speaker waves follow the volume (0 = none, 1/2/3 waves for low/mid/high). Volume persists in `localStorage`
@@ -33,14 +38,14 @@ Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based
 - **Result**: overlay shows winner (or tie), duration, final standings; host can start **Main lagi** with connected players and the bot
 - Yahtzee state lives in server memory only (not persisted to SQLite); rooms are pruned LRU
 
-## Empat Sejajar
+## Connect Four (Empat Sejajar)
 - **7×6 board, 2 players**: host takes the first seat (disc 1) and moves first; a second human joins the second seat, or host can add **one bot** in the lobby. Extra players are spectators.
 - **Bot opponent**: host adds/replaces/removes one bot at **Mudah / Sedang / Sulit** in the lobby only (easy = random column, medium = instant win/block + center, hard = minimax alpha-beta). Bot moves run server-side paced by `C4_BOT_DELAY_MS` (default 600ms, clamped 0-5000) and stay across **Main lagi**.
 - **Rules**: players alternate dropping a disc into a non-full column; first to four in a row (horizontal, vertical, diagonals) wins, full board is a draw. Server validates turn order, column bounds, and full columns.
 - **Disconnects / leaving**: a seated player who disconnects or switches game mid-match forfeits; opponent wins.
 - **Result**: overlay shows winner/draw and duration; host can start **Main lagi** (bot kept) or **Kembali ke Lobby**. State lives in server memory only (rooms pruned LRU).
 
-## Kata Rahasia
+## Secret Word (Kata Rahasia)
 - **Party word guess**: everyone connected when the host starts plays together (1+ players; also works solo for practice); late joiners enter mid-game at 0 points.
 - **Rounds**: `KATA_ROUNDS` rounds (default 5), each with a hidden Indonesian word shown only as category, clue, and first-letter pattern (`K _ _ _`). Round timer `KATA_ROUND_MS` (default 60s), answer reveal `KATA_REVEAL_MS` (default 3.5s) before the next round starts automatically.
 - **Scoring**: first correct guess reveals the answer and earns **+10** for that player; each player gets max **3 wrong guesses per round**, reset each round. Timeout reveals the answer with no points.

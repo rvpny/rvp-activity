@@ -132,11 +132,11 @@ app.get("/api/leaderboard/all", (req, res) => {
 
 app.get("/terms-of-service", (_req, res) => {
   res.type("html").send(`<!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ketentuan Layanan - RVP Board</title>
+  <title>Terms of Service - RVP Board</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -149,43 +149,43 @@ app.get("/terms-of-service", (_req, res) => {
   </style>
 </head>
 <body>
-  <h1>Ketentuan Layanan (Terms of Service)</h1>
-  <p><strong>RVP Board</strong> adalah Discord Activity yang menyediakan permainan SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, dan Box &amp; Dot multiplayer berbasis server.</p>
-  <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
+  <h1>Terms of Service</h1>
+  <p><strong>RVP Board</strong> is a Discord Activity offering server-authoritative multiplayer games: SET, Yahtzee, Connect Four, Secret Word, Barrier, and Box &amp; Dot.</p>
+  <p><strong>Effective date:</strong> December 27, 2026</p>
 
-  <h2>1. Penerimaan Ketentuan</h2>
-  <p>Dengan membuka atau menggunakan aplikasi ini, Anda setuju dengan ketentuan layanan ini. Jika Anda tidak setuju, jangan gunakan aplikasi ini.</p>
+  <h2>1. Acceptance of Terms</h2>
+  <p>By opening or using this application, you agree to these terms of service. If you do not agree, do not use this application.</p>
 
-  <h2>2. Deskripsi Layanan</h2>
-  <p>Aplikasi ini adalah kumpulan permainan berbasis Discord Activity. Di SET, pemain bergabung ke ruangan bersama, memilih 3 kartu yang membentuk SET, dan berlomba mencapai target poin terlebih dahulu. Di Yahtzee, 2 pemain atau lebih bergiliran melempar 5 dadu hingga 3 kali, menahan dadu, dan mengisi 13 kategori skor; total tertinggi menang. Di Empat Sejajar, dua pemain (atau satu pemain melawan bot) bergiliran menjatuhkan keping pada papan 7×6 hingga empat keping sejajar; pemain yang terputus dianggap kalah. Di Kata Rahasia, pemain menebak kata rahasia bahasa Indonesia dari petunjuk dan pola huruf dalam 5 ronde berbatas waktu; jawaban benar bernilai +10 poin dan maksimal 3 tebakan salah per ronde. Di Barrier, dua pemain (atau satu pemain melawan bot saat sendirian) bergiliran memindahkan pion atau memasang penghalang pada papan 7×7 (mode Cepat, 6 penghalang) atau 9×9 (mode Klasik, 10 penghalang) hingga pion mencapai baris lawan; pemain yang terputus dianggap kalah. Di Box &amp; Dot (Dots and Boxes klasik), 2–4 pemain (atau satu pemain melawan bot pada mode 2 pemain) bergiliran menarik garis antar titik bersebelahan; menutup kotak 1×1 memberi poin dan giliran tambahan, dan pemain dengan kotak terbanyak saat papan penuh menang. Semua permainan divalidasi oleh server (server-authoritative).</p>
+  <h2>2. Service Description</h2>
+  <p>This application is a collection of games built as a Discord Activity. In SET, players join a shared room, pick 3 cards that form a SET, and race to reach the target score first. In Yahtzee, 2 or more players take turns rolling 5 dice up to 3 times, holding dice, and filling 13 scoring categories; the highest total wins. In Connect Four, two players (or one player against a bot) take turns dropping discs on a 7×6 board to line up four in a row; a disconnected player is considered to have lost. In Secret Word, players guess an Indonesian secret word from clues and letter patterns across 5 timed rounds; a correct answer is worth +10 points and at most 3 wrong guesses are allowed per round. In Barrier, two players (or one player against a bot when alone) take turns moving a pawn or placing barriers on a 7×7 board (Quick mode, 6 barriers) or 9×9 (Classic mode, 10 barriers) until a pawn reaches the opponent's side; a disconnected player is considered to have lost. In Box &amp; Dot (classic Dots and Boxes), 2–4 players (or one player against a bot in 2-player modes) take turns drawing lines between adjacent dots; closing a 1×1 box scores a point and grants another turn, and the player with the most boxes when the board is full wins. All games are validated by the server (server-authoritative).</p>
 
-  <h2>3. Kelayakan Pengguna</h2>
-  <p>Anda harus memiliki akun Discord yang aktif dan berusia minimal 13 tahun (atau usia minimum sesuai ketentuan Discord di wilayah Anda).</p>
+  <h2>3. User Eligibility</h2>
+  <p>You must have an active Discord account and be at least 13 years old (or the minimum age required by Discord in your region).</p>
 
-  <h2>4. Tanggung Jawab Pengguna</h2>
+  <h2>4. User Responsibilities</h2>
   <ul>
-    <li>Jangan menggunakan bot, skrip, atau alat otomatis untuk memainkan permainan.</li>
-    <li>Jangan mengeksploitasi kerentanan atau mencoba menipu sistem validasi server.</li>
-    <li>Hormati pemain lain; jangan melakukan spam atau gangguan.</li>
+    <li>Do not use bots, scripts, or automated tools to play the games.</li>
+    <li>Do not exploit vulnerabilities or attempt to deceive the server validation system.</li>
+    <li>Respect other players; do not spam or disrupt others.</li>
   </ul>
 
-  <h2>5. Hak Kekayaan Intelektual</h2>
-  <p>Semua aset, kode, dan konten aplikasi ini milik pemilik aplikasi (RVP). SET dan Yahtzee adalah merek dagang yang terkait dengan permainan masing-masing. Empat Sejajar, Kata Rahasia, dan Barrier adalah permainan orisinal RVP. Box &amp; Dot adalah adaptasi digital dari permainan papan klasik Dots and Boxes.</p>
+  <h2>5. Intellectual Property</h2>
+  <p>All assets, code, and content of this application belong to the application owner (RVP). SET and Yahtzee are trademarks associated with their respective games. Connect Four, Secret Word, and Barrier are original RVP games. Box &amp; Dot is a digital adaptation of the classic board game Dots and Boxes.</p>
 
-  <h2>6. Penolakan Jaminan</h2>
-  <p>Aplikasi disediakan "sebagaimana adanya" tanpa jaminan apapun. Kami tidak jamin ketersediaan, kinerja, atau kelangsungan aplikasi kapan pun.</p>
+  <h2>6. Disclaimer of Warranties</h2>
+  <p>The application is provided "as is" without warranties of any kind. We do not guarantee the availability, performance, or continuity of the application at any time.</p>
 
-  <h2>7. Pembatasan Tanggung Jawab</h2>
-  <p>Pemilik aplikasi tidak bertanggung jawab atas kerugian apapun yang timbul dari penggunaan atau ketidakmampuan menggunakan aplikasi ini.</p>
+  <h2>7. Limitation of Liability</h2>
+  <p>The application owner is not liable for any damages arising from the use of or inability to use this application.</p>
 
-  <h2>8. Penutupan Akses</h2>
-  <p>Kami dapat menutup atau membatasi akses Anda ke aplikasi ini kapan pun tanpa pemberitahuan sebelumnya, termasuk pelanggaran ketentuan ini.</p>
+  <h2>8. Termination of Access</h2>
+  <p>We may suspend or restrict your access to this application at any time without prior notice, including for violations of these terms.</p>
 
-  <h2>9. Perubahan Ketentuan</h2>
-  <p>Kami dapat memperbarui ketentuan ini kapan pun. Perubahan berlaku segera setelah dipublikasikan di URL ini.</p>
+  <h2>9. Changes to Terms</h2>
+  <p>We may update these terms at any time. Changes take effect immediately once published at this URL.</p>
 
-  <h2>10. Kontak</h2>
-  <p>Jika Anda memiliki pertanyaan tentang ketentuan ini, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
+  <h2>10. Contact</h2>
+  <p>If you have questions about these terms, contact us via the admin email at the domain <strong>rvp.my.id</strong>.</p>
 
   <div class="meta">RVP Board · https://set.rvp.my.id</div>
 </body>
@@ -194,11 +194,11 @@ app.get("/terms-of-service", (_req, res) => {
 
 app.get("/privacy-policy", (_req, res) => {
   res.type("html").send(`<!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kebijakan Privasi - RVP Board</title>
+  <title>Privacy Policy - RVP Board</title>
   <style>
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; color: #1d2430; background: #fdf6e9; }
     h1 { font-size: 24px; margin-bottom: 8px; }
@@ -211,62 +211,62 @@ app.get("/privacy-policy", (_req, res) => {
   </style>
 </head>
 <body>
-  <h1>Kebijakan Privasi (Privacy Policy)</h1>
-  <p><strong>RVP Board</strong> menghargai privasi Anda. Kebijakan ini menjelaskan informasi apa yang kami kumpulkan dan bagaimana kami menggunakannya.</p>
-  <p><strong>Tanggal efektif:</strong> 27 Desember 2026</p>
+  <h1>Privacy Policy</h1>
+  <p><strong>RVP Board</strong> respects your privacy. This policy explains what information we collect and how we use it.</p>
+  <p><strong>Effective date:</strong> December 27, 2026</p>
 
-  <h2>1. Informasi yang Kami Kumpulkan</h2>
-  <p>Saat Anda menggunakan aplikasi ini melalui Discord, kami menerima data berikut dari Discord SDK:</p>
+  <h2>1. Information We Collect</h2>
+  <p>When you use this application through Discord, we receive the following data from the Discord SDK:</p>
   <ul>
-    <li>Discord ID dan nama pengguna (username / global name)</li>
-    <li>Avatar Discord Anda</li>
-    <li>instanceId Discord Activity (untuk mengelompokkan pemain dalam ruangan yang sama)</li>
+    <li>Discord ID and username (username / global name)</li>
+    <li>Your Discord avatar</li>
+    <li>Discord Activity instanceId (to group players in the same room)</li>
   </ul>
-  <p>Selama permainan, kami mencatat:</p>
+  <p>During gameplay, we record:</p>
   <ul>
-    <li>Skor SET, streak, dan waktu terbaik (best time) per ruangan</li>
-    <li>Penggunaan hint harian (tanggal terakhir penggunaan hint)</li>
-    <li>Skor dan riwayat ronde Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, dan Box &amp; Dot hanya disimpan sementara di memori server selama room aktif dan tidak ditulis ke database</li>
-  </ul>
-
-  <h2>2. Informasi yang TIDAK Kami Kumpulkan</h2>
-  <ul>
-    <li>Alamat email Anda</li>
-    <li>Kata sandi Discord Anda</li>
-    <li>Isi pesan pribadi atau obrolan Discord</li>
-    <li>Lokasi fisik, nomor telepon, atau data identitas lainnya</li>
+    <li>SET scores, streaks, and best times per room</li>
+    <li>Daily hint usage (the last date a hint was used)</li>
+    <li>Yahtzee, Connect Four, Secret Word, Barrier, and Box &amp; Dot scores and round history are only stored temporarily in server memory while the room is active and are not written to the database</li>
   </ul>
 
-  <h2>3. Bagaimana Kami Menggunakan Informasi</h2>
+  <h2>2. Information We Do NOT Collect</h2>
   <ul>
-    <li>Menampilkan papan peringkat (leaderboard) dan skor Anda di antarmuka permainan.</li>
-    <li>Membatasi hint satu kali per hari per pengguna.</li>
-    <li>Melestarikan skor SET Anda setelah server di-restart (disimpan di database SQLite lokal).</li>
+    <li>Your email address</li>
+    <li>Your Discord password</li>
+    <li>The contents of private messages or Discord chats</li>
+    <li>Physical location, phone number, or other identity data</li>
   </ul>
 
-  <h2>4. Penyimpanan Data</h2>
-  <p>Data disimpan dalam database SQLite lokal di komputer pengembang (host PC), bukan di server publik eksternal. Data tidak dibagikan kepada pihak ketiga, kecuali Discord sebagai platform Activity.</p>
-
-  <h2>5. Pemakaian Ulang Data</h2>
-  <p>Data Anda hanya digunakan dalam konteks aplikasi ini dan tidak digunakan untuk iklan, pemasaran, atau profilasi di luar aplikasi.</p>
-
-  <h2>6. Hak Anda</h2>
-  <p>Anda dapat:</p>
+  <h2>3. How We Use Information</h2>
   <ul>
-    <li>Meminta salinan data yang terkait dengan Discord ID Anda.</li>
-    <li>Meminta penghapusan data skor dan penggunaan hint Anda.</li>
-    <li>Menghentikan penggunaan aplikasi kapan pun.</li>
+    <li>To show the leaderboard and your scores in the game interface.</li>
+    <li>To limit hints to once per day per user.</li>
+    <li>To preserve your SET scores after a server restart (stored in a local SQLite database).</li>
   </ul>
-  <p>Hubungi kami untuk menyampaikan permintaan tersebut.</p>
 
-  <h2>7. Pihak Ketiga</h2>
-  <p>Aplikasi ini berjalan sebagai Discord Activity. Discord dapat memiliki kebijakan privasi sendiri yang terpisah. Silakan baca Kebijakan Privasi Discord di situs resmi Discord.</p>
+  <h2>4. Data Storage</h2>
+  <p>Data is stored in a local SQLite database on the developer's computer (host PC), not on an external public server. Data is not shared with third parties, except Discord as the Activity platform.</p>
 
-  <h2>8. Perubahan Kebijakan</h2>
-  <p>Kami dapat memperbarui kebijakan ini kapan pun. Perubahan berlaku segera setelah dipublikasikan di URL ini.</p>
+  <h2>5. Data Reuse</h2>
+  <p>Your data is only used within the context of this application and is not used for advertising, marketing, or profiling outside the application.</p>
 
-  <h2>9. Kontak</h2>
-  <p>Jika Anda memiliki pertanyaan atau permintaan privasi, hubungi kami melalui email admin di domain <strong>rvp.my.id</strong>.</p>
+  <h2>6. Your Rights</h2>
+  <p>You can:</p>
+  <ul>
+    <li>Request a copy of the data associated with your Discord ID.</li>
+    <li>Request deletion of your score data and hint usage.</li>
+    <li>Stop using the application at any time.</li>
+  </ul>
+  <p>Contact us to make those requests.</p>
+
+  <h2>7. Third Parties</h2>
+  <p>This application runs as a Discord Activity. Discord may have its own separate privacy policy. Please read Discord's Privacy Policy on the official Discord website.</p>
+
+  <h2>8. Changes to This Policy</h2>
+  <p>We may update this policy at any time. Changes take effect immediately once published at this URL.</p>
+
+  <h2>9. Contact</h2>
+  <p>If you have questions or privacy requests, contact us via the admin email at the domain <strong>rvp.my.id</strong>.</p>
 
   <div class="meta">RVP Board · https://set.rvp.my.id</div>
 </body>

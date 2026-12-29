@@ -1,4 +1,5 @@
 import { playSfx } from "./sfx.js";
+import { localizeName, t } from "./i18n.js";
 
 function formatDuration(ms) {
   const total = Math.max(0, Number(ms) || 0);
@@ -9,11 +10,11 @@ function formatDuration(ms) {
 
 // Keep in sync with server BD_MODES (lobby preview only; server is authoritative).
 const MODES = {
-  kecil: { label: "Kecil", size: 4, boxes: 3, minPlayers: 2, maxPlayers: 2 },
-  sedang: { label: "Sedang", size: 5, boxes: 4, minPlayers: 2, maxPlayers: 2 },
-  besar: { label: "Besar", size: 6, boxes: 5, minPlayers: 2, maxPlayers: 2 },
+  kecil: { label: "Small", size: 4, boxes: 3, minPlayers: 2, maxPlayers: 2 },
+  sedang: { label: "Medium", size: 5, boxes: 4, minPlayers: 2, maxPlayers: 2 },
+  besar: { label: "Large", size: 6, boxes: 5, minPlayers: 2, maxPlayers: 2 },
   trio: { label: "Trio", size: 7, boxes: 6, minPlayers: 3, maxPlayers: 3 },
-  pesta: { label: "Pesta", size: 9, boxes: 8, minPlayers: 3, maxPlayers: 4 },
+  pesta: { label: "Party", size: 9, boxes: 8, minPlayers: 3, maxPlayers: 4 },
 };
 const DEFAULT_MODE = "sedang";
 
@@ -101,19 +102,24 @@ export class BdView {
     this.resultEl.hidden = true;
     this.boardEl.innerHTML = "";
     this.playersEl.innerHTML = "";
-    this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
-    this.turnName.textContent = "Menghubungkan...";
-    this.turnBadge.textContent = "Menunggu";
-    this.hintEl.textContent = "Menunggu pemain...";
+    this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
+    this.turnName.textContent = t("Connecting...");
+    this.turnBadge.textContent = t("Waiting");
+    this.hintEl.textContent = t("Waiting for players...");
     this.startBtn.disabled = true;
-    this.startNote.textContent = "Menghubungkan ke room Box & Dot...";
+    this.startNote.textContent = t("Connecting to the Box & Dot room...");
     this.addBotBtn.disabled = true;
     this.removeBotBtn.hidden = true;
     this.botDifficultyEl.disabled = true;
-    this.botNote.textContent = "Menghubungkan...";
+    this.botNote.textContent = t("Connecting...");
     this.modeSelect.disabled = true;
     this.modeSelect.value = DEFAULT_MODE;
-    this.modeNote.textContent = "Menghubungkan...";
+    this.modeNote.textContent = t("Connecting...");
+  }
+
+  renderLanguage() {
+    if (this.state) this.render(this.state);
+    else this.resetView();
   }
 
   render(state) {
@@ -158,18 +164,18 @@ export class BdView {
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
-      this.lobbyPlayers.innerHTML = `<li class="empty">Belum ada pemain.</li>`;
+      this.lobbyPlayers.innerHTML = `<li class="empty">${t("No players yet.")}</li>`;
     } else {
       for (const p of connected) {
         const li = document.createElement("li");
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+        name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
         const right = document.createElement("span");
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : p.isBot ? "bot" : "siap";
+        badge.textContent = p.id === hostId ? t("host") : p.isBot ? t("bot") : t("ready");
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -180,41 +186,44 @@ export class BdView {
     if (state.mode) this.modeSelect.value = state.mode;
     const need = cfg.minPlayers === cfg.maxPlayers ? `${cfg.minPlayers}` : `${cfg.minPlayers}-${cfg.maxPlayers}`;
     this.modeNote.textContent = host
-      ? `${cfg.boxes}×${cfg.boxes} kotak (${cfg.size}×${cfg.size} titik) · butuh ${need} pemain · kotak terbanyak menang.`
-      : "Hanya host yang bisa mengubah mode.";
+      ? t("{boxes}×{boxes} boxes ({size}×{size} dots) · needs {need} players · most boxes wins.", { boxes: cfg.boxes, size: cfg.size, need })
+      : t("Only the host can change the mode.");
 
     this.botDifficultyEl.disabled = !host || !botAllowed || humans.length > 1;
     this.addBotBtn.disabled = !host || !botAllowed || humans.length > 1;
-    this.addBotBtn.textContent = bot ? "Ganti Bot" : "Tambah Bot";
+    this.addBotBtn.textContent = t(bot ? "Replace Bot" : "Add Bot");
     this.removeBotBtn.hidden = !host || !bot;
     this.removeBotBtn.disabled = !host || !bot;
     if (bot) this.botDifficultyEl.value = bot.difficulty || "medium";
+    const botName = bot ? localizeName(bot.name) : "";
     if (!botAllowed) {
-      this.botNote.textContent = "Bot hanya untuk mode 2 pemain; mode ini butuh pemain manusia.";
+      this.botNote.textContent = t("Bots are only for 2-player modes; this mode needs human players.");
     } else if (humans.length > 1) {
-      this.botNote.textContent = "Bot hanya bisa dipakai saat kamu sendirian di room.";
+      this.botNote.textContent = t("A bot can only be used when you are alone in the room.");
     } else if (bot) {
-      this.botNote.textContent = `${bot.name} aktif. Pilih kesulitan atau hapus.`;
+      this.botNote.textContent = t("{bot} is active. Pick a difficulty or remove it.", { bot: botName });
     } else {
-      this.botNote.textContent = host ? "Pilih kesulitan dan tambahkan bot." : "Hanya host yang bisa mengatur bot.";
+      this.botNote.textContent = host ? t("Pick a difficulty and add a bot.") : t("Only the host can manage bots.");
     }
 
     const ready = total >= cfg.minPlayers;
     this.startBtn.disabled = !host || !ready;
     this.startBtn.textContent = host
-      ? (withBot ? `Mulai lawan ${bot.name}` : `Mulai (${humansSeated} pemain)`)
-      : "Menunggu host";
+      ? (withBot ? t("Start against {bot}", { bot: botName }) : t("Start ({players})", { players: t(humansSeated === 1 ? "{n} player" : "{n} players", { n: humansSeated }) }))
+      : t("Waiting for the host");
     if (!host) {
-      this.startNote.textContent = "Hanya host yang bisa memulai.";
+      this.startNote.textContent = t("Only the host can start.");
     } else if (!ready) {
       const needText = cfg.minPlayers === cfg.maxPlayers ? `${cfg.minPlayers}` : `${cfg.minPlayers}-${cfg.maxPlayers}`;
-      this.startNote.textContent = `Mode ${cfg.label} butuh ${needText} pemain (sekarang ${humans.length} manusia${bot ? " + bot" : ""}).`;
+      this.startNote.textContent = t("Mode {mode} needs {need} players (currently {humans}{bot}).", { mode: t(cfg.label), need: needText, humans: humans.length, bot: bot ? " + bot" : "" });
     } else if (withBot) {
-      this.startNote.textContent = `Kamu melawan ${bot.name}. Kamu jalan pertama.`;
+      this.startNote.textContent = t("You are playing against {bot}. You move first.", { bot: botName });
     } else {
-      const names = humans.slice(0, cfg.maxPlayers).map((p) => p.name).join(", ");
-      const extra = humans.length > cfg.maxPlayers ? ` (+${humans.length - cfg.maxPlayers} penonton)` : "";
-      this.startNote.textContent = `${names} bermain${extra}. Host jalan pertama.`;
+      const names = humans.slice(0, cfg.maxPlayers).map((p) => localizeName(p.name)).join(", ");
+      const extra = humans.length > cfg.maxPlayers
+        ? t(humans.length - cfg.maxPlayers === 1 ? " (+{n} spectator)" : " (+{n} spectators)", { n: humans.length - cfg.maxPlayers })
+        : "";
+      this.startNote.textContent = t("{names} play{extra}. Host moves first.", { names, extra });
     }
   }
 
@@ -229,12 +238,12 @@ export class BdView {
     const host = this.isHost();
 
     this.turnName.textContent = finished
-      ? (draw ? "Seri!" : `${state.winner?.name || "Pemain"} menang`)
+      ? (draw ? t("Draw") : t("{name} wins", { name: localizeName(state.winner?.name || "Player") }))
       : current
-        ? current.name + (current.id === me ? " (kamu)" : "")
+        ? localizeName(current.name) + (current.id === me ? " " + t("(you)") : "")
         : "–";
     this.turnName.classList.toggle("my-turn", myTurn);
-    this.turnBadge.textContent = finished ? "Selesai" : myTurn ? "Giliranmu" : current?.isBot ? "Bot jalan" : "Menunggu";
+    this.turnBadge.textContent = finished ? t("Finished") : myTurn ? t("Your turn") : current?.isBot ? t("Bot turn") : t("Waiting");
 
     this.resultEl.hidden = !finished;
     if (finished) this.renderResult(state, host, draw);
@@ -243,18 +252,18 @@ export class BdView {
     this.renderBoard(state, myTurn && !finished);
 
     if (finished) {
-      this.hintEl.textContent = "Ronde selesai. Lihat hasil di atas.";
+      this.hintEl.textContent = t("Round over. See the result above.");
     } else if (!seated) {
-      this.hintEl.textContent = "Kamu penonton. Pemain di atas sedang bertanding.";
+      this.hintEl.textContent = t("You are a spectator. The players above are competing.");
     } else if (myTurn) {
       const last = state.lastMove;
       this.hintEl.textContent = last?.kind === "edge" && last.by === me && last.boxes > 0
-        ? `Kamu menutup ${last.boxes} kotak — jalan lagi! Klik garis untuk menarik garis.`
-        : "Klik garis putus-putus untuk menarik garis. Tutup kotak untuk dapat poin & jalan lagi.";
+        ? t("You closed {n} boxes — move again! Click a line to draw it.", { n: last.boxes })
+        : t("Click a dashed line to draw it. Close a box to score & move again.");
     } else if (current?.isBot) {
-      this.hintEl.textContent = `${current.name} sedang berpikir...`;
+      this.hintEl.textContent = t("{name} is thinking...", { name: localizeName(current.name) });
     } else {
-      this.hintEl.textContent = `Menunggu ${current?.name || "pemain"}...`;
+      this.hintEl.textContent = t("Waiting for {name}...", { name: localizeName(current?.name || "Player") });
     }
   }
 
@@ -262,16 +271,22 @@ export class BdView {
     const me = this.me;
     const duration = state.durationMs != null ? formatDuration(state.durationMs) : "";
     const won = !!state.winner && state.winner.id === me;
-    const scores = state.players.map((p) => `${p.name}: ${state.scores?.[p.id] ?? 0}`).join(" · ");
-    this.resultKicker.textContent = won ? "Selamat!" : "Game selesai";
+    const scores = state.players.map((p) => `${localizeName(p.name)}: ${state.scores?.[p.id] ?? 0}`).join(" · ");
+    const winnerName = localizeName(state.winner?.name || "Player");
+    this.resultKicker.textContent = won ? t("Congratulations!") : t("Game over");
     this.resultTitle.textContent = draw
-      ? "Seri! 🤝"
-      : won ? "Kamu menang! 🎉" : `${state.winner?.name || "Pemain"} menang`;
+      ? t("Draw! 🤝")
+      : won ? t("You win! 🎉") : t("{name} wins", { name: winnerName });
     let why;
-    if (draw) why = "skor kotak sama";
-    else if (state.winner?.reason === "forfeit") why = "lawan terputus";
-    else why = `${state.winner?.score ?? 0} kotak`;
-    this.resultSub.textContent = `${draw ? "Papan penuh" : state.winner?.name || "Pemain"} — ${why}${duration ? ` · ${duration}` : ""}. Skor: ${scores}.`;
+    if (draw) why = t("equal box scores");
+    else if (state.winner?.reason === "forfeit") why = t("opponent disconnected");
+    else why = t("{n} boxes", { n: state.winner?.score ?? 0 });
+    this.resultSub.textContent = t("{drawOrName} — {why}{extra}. Scores: {scores}.", {
+      drawOrName: draw ? t("Full board") : winnerName,
+      why,
+      extra: duration ? ` · ${duration}` : "",
+      scores,
+    });
     this.againBtn.hidden = !host;
     this.againBtn.disabled = !host;
     this.lobbyBtn.hidden = !host;
@@ -291,17 +306,17 @@ export class BdView {
       chip.setAttribute("aria-hidden", "true");
       const name = document.createElement("span");
       name.className = "bd-pname";
-      name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+      name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
       const score = document.createElement("span");
       score.className = "bd-score";
       const s = state.scores?.[p.id] ?? 0;
-      score.textContent = `${s} kotak`;
-      score.title = `${s} kotak dimiliki`;
+      score.textContent = t("{n} boxes", { n: s });
+      score.title = t("{n} boxes owned", { n: s });
       li.append(chip, name, score);
       if (active) {
         const tag = document.createElement("span");
         tag.className = "bd-turn-tag";
-        tag.textContent = "giliran";
+        tag.textContent = t("turn");
         li.append(tag);
       }
       this.playersEl.appendChild(li);
@@ -334,7 +349,7 @@ export class BdView {
         el.style.height = pct(1);
         if (ownerSide) {
           const owner = (state.players || []).find((p) => p.side === ownerSide);
-          el.setAttribute("aria-label", `Kotak ${r + 1},${c + 1} milik ${owner?.name || "pemain"}`);
+          el.setAttribute("aria-label", t("{name} owns box {row},{col}", { name: localizeName(owner?.name || "player"), row: r + 1, col: c + 1 }));
         }
         field.appendChild(el);
       }
@@ -358,7 +373,7 @@ export class BdView {
         el.disabled = !(interactive && !ownerSide);
         if (interactive && !ownerSide) {
           el.classList.add("bd-edge-open");
-          el.setAttribute("aria-label", `Tarik garis horizontal baris ${r + 1} kolom ${c + 1}`);
+          el.setAttribute("aria-label", t("Draw a horizontal line at row {row}, column {col}", { row: r + 1, col: c + 1 }));
           el.addEventListener("click", () => {
             if (this.isMyTurn()) this.send({ type: "bd_edge", orient: "h", r, c });
           });
@@ -385,7 +400,7 @@ export class BdView {
         el.disabled = !(interactive && !ownerSide);
         if (interactive && !ownerSide) {
           el.classList.add("bd-edge-open");
-          el.setAttribute("aria-label", `Tarik garis vertikal baris ${r + 1} kolom ${c + 1}`);
+          el.setAttribute("aria-label", t("Draw a vertical line at row {row}, column {col}", { row: r + 1, col: c + 1 }));
           el.addEventListener("click", () => {
             if (this.isMyTurn()) this.send({ type: "bd_edge", orient: "v", r, c });
           });

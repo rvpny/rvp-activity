@@ -1,4 +1,5 @@
 import { playSfx } from "./sfx.js";
+import { localizeName, t } from "./i18n.js";
 
 const COLS = 7;
 const ROWS = 6;
@@ -83,16 +84,21 @@ export class Connect4View {
     this.resultEl.hidden = true;
     this.boardEl.innerHTML = "";
     this.playersEl.innerHTML = "";
-    this.lobbyPlayers.innerHTML = `<li class="empty">Menghubungkan...</li>`;
-    this.turnName.textContent = "Menghubungkan...";
-    this.turnBadge.textContent = "Menunggu";
-    this.hintEl.textContent = "Menunggu pemain...";
+    this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
+    this.turnName.textContent = t("Connecting...");
+    this.turnBadge.textContent = t("Waiting");
+    this.hintEl.textContent = t("Waiting for players...");
     this.startBtn.disabled = true;
-    this.startNote.textContent = "Menghubungkan ke room Empat Sejajar...";
+    this.startNote.textContent = t("Connecting to the Connect Four room...");
     this.addBotBtn.disabled = true;
     this.removeBotBtn.hidden = true;
     this.botDifficultyEl.disabled = true;
-    this.botNote.textContent = "Menghubungkan...";
+    this.botNote.textContent = t("Connecting...");
+  }
+
+  renderLanguage() {
+    if (this.state) this.render(this.state);
+    else this.resetView();
   }
 
   render(state) {
@@ -129,18 +135,18 @@ export class Connect4View {
 
     this.lobbyPlayers.innerHTML = "";
     if (!connected.length) {
-      this.lobbyPlayers.innerHTML = `<li class="empty">Belum ada pemain.</li>`;
+      this.lobbyPlayers.innerHTML = `<li class="empty">${t("No players yet.")}</li>`;
     } else {
       for (const p of connected) {
         const li = document.createElement("li");
         const name = document.createElement("span");
         name.className = "name";
-        name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+        name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
         const right = document.createElement("span");
         right.className = "right";
         const badge = document.createElement("span");
         badge.className = "pts";
-        badge.textContent = p.id === hostId ? "host" : p.isBot ? `bot · ${p.name}` : "siap";
+        badge.textContent = p.id === hostId ? t("host") : p.isBot ? t("bot · {name}", { name: localizeName(p.name) }) : t("ready");
         right.append(badge);
         li.append(name, right);
         this.lobbyPlayers.append(li);
@@ -150,34 +156,41 @@ export class Connect4View {
     const host = this.isHost();
     this.botDifficultyEl.disabled = !host;
     this.addBotBtn.disabled = !host;
-    this.addBotBtn.textContent = bot ? "Ganti Bot" : "Tambah Bot";
+    this.addBotBtn.textContent = t(bot ? "Replace Bot" : "Add Bot");
     this.removeBotBtn.hidden = !host || !bot;
     this.removeBotBtn.disabled = !host || !bot;
     if (bot) this.botDifficultyEl.value = bot.difficulty || "medium";
+    const botName = bot ? localizeName(bot.name) : "";
     this.botNote.textContent = host
       ? (bot
-        ? `${bot.name} aktif. Pilih kesulitan lalu Ganti Bot, atau hapus bot.`
-        : "Pilih kesulitan lalu tambahkan bot ke room.")
-      : "Hanya host yang bisa mengatur bot.";
+        ? t("{bot} is active. Pick a difficulty then Replace Bot, or remove the bot.", { bot: botName })
+        : t("Pick a difficulty and add a bot to the room."))
+      : t("Only the host can manage bots.");
 
     this.startBtn.disabled = !host;
     this.startBtn.textContent = host
-      ? (bot ? "Mulai lawan Bot" : `Mulai (${humans.length} pemain)`)
-      : "Menunggu host";
+      ? (bot ? t("Start against Bot") : t("Start ({players})", { players: t(humans.length === 1 ? "{n} player" : "{n} players", { n: humans.length }) }))
+      : t("Waiting for the host");
+    const others = humans.length - 1;
     if (!host) {
       this.startNote.textContent = bot
-        ? `${bot.name} ikut bermain. Hanya host yang bisa memulai.`
-        : "Hanya host yang bisa memulai.";
+        ? t("{bot} is playing too. Only the host can start.", { bot: botName })
+        : t("Only the host can start.");
     } else if (bot) {
       this.startNote.textContent = humans.length > 1
-        ? `Kamu melawan ${bot.name}; ${humans.length - 1} pemain lain jadi penonton.`
-        : `Kamu melawan ${bot.name}. Kamu jalan pertama.`;
+        ? t(others === 1 ? "You are playing against {bot}; {n} other player is a spectator." : "You are playing against {bot}; {n} other players are spectators.", { bot: botName, n: others })
+        : t("You are playing against {bot}. You move first.", { bot: botName });
     } else if (humans.length <= 1) {
-      this.startNote.textContent = "Butuh 2 pemain, atau tambah bot untuk main sendiri.";
+      this.startNote.textContent = t("Need 2 players, or add a bot to play solo.");
     } else if (humans.length === 2) {
-      this.startNote.textContent = `${humans[0].name} melawan ${humans[1].name}. Kamu jalan pertama.`;
+      this.startNote.textContent = t("{p1} vs {p2}. You move first.", { p1: localizeName(humans[0].name), p2: localizeName(humans[1].name) });
     } else {
-      this.startNote.textContent = `${humans[0].name} melawan ${humans[1].name}; ${humans.length - 2} pemain lain jadi penonton.`;
+      const rest = humans.length - 2;
+      this.startNote.textContent = t(rest === 1 ? "{p1} vs {p2}; {n} other player is a spectator." : "{p1} vs {p2}; {n} other players are spectators.", {
+        p1: localizeName(humans[0].name),
+        p2: localizeName(humans[1].name),
+        n: rest,
+      });
     }
   }
 
@@ -191,14 +204,14 @@ export class Connect4View {
     const host = this.isHost();
 
     this.turnName.textContent = finished
-      ? (state.draw ? "Seri" : `${state.winner?.name || "Pemain"} menang`)
+      ? (state.draw ? t("Draw") : t("{name} wins", { name: localizeName(state.winner?.name || "Player") }))
       : current
-        ? current.name + (current.id === me ? " (kamu)" : "")
+        ? localizeName(current.name) + (current.id === me ? " " + t("(you)") : "")
         : "–";
     this.turnName.classList.toggle("my-turn", myTurn);
     this.turnBadge.textContent = finished
-      ? "Selesai"
-      : myTurn ? "Giliranmu" : current?.isBot ? "Bot jalan" : "Menunggu";
+      ? t("Finished")
+      : myTurn ? t("Your turn") : current?.isBot ? t("Bot turn") : t("Waiting");
 
     this.resultEl.hidden = !finished;
     if (finished) this.renderResult(state, host);
@@ -207,34 +220,39 @@ export class Connect4View {
     this.renderBoard(state, myTurn && !finished);
 
     if (finished) {
-      this.hintEl.textContent = "Ronde selesai. Lihat hasil dan tombol di atas.";
+      this.hintEl.textContent = t("Round over. See the result and buttons above.");
     } else if (!seated) {
-      this.hintEl.textContent = "Kamu penonton. Dua pemain di atas sedang bertanding.";
+      this.hintEl.textContent = t("You are a spectator. The two players above are competing.");
     } else if (myTurn) {
-      this.hintEl.textContent = "Pilih kolom untuk menjatuhkan kepingmu.";
+      this.hintEl.textContent = t("Pick a column to drop your disc.");
     } else if (current?.isBot) {
-      this.hintEl.textContent = `${current.name} sedang berpikir...`;
+      this.hintEl.textContent = t("{name} is thinking...", { name: localizeName(current.name) });
     } else {
-      this.hintEl.textContent = `Menunggu ${current?.name || "pemain"} menjatuhkan keping...`;
+      this.hintEl.textContent = t("Waiting for {name} to drop a disc...", { name: localizeName(current?.name || "Player") });
     }
   }
 
   renderResult(state, host) {
     const me = this.me;
     const duration = state.durationMs != null ? formatDuration(state.durationMs) : "";
+    const extra = duration ? ` · ${duration}` : "";
     if (state.draw) {
-      this.resultKicker.textContent = "Papan penuh";
-      this.resultTitle.textContent = "Seri! 🤝";
-      this.resultSub.textContent = `Tidak ada yang menyusun empat sejajar${duration ? ` · ${duration}` : ""}.`;
+      this.resultKicker.textContent = t("Full board");
+      this.resultTitle.textContent = t("Draw! 🤝");
+      this.resultSub.textContent = t("No one made four in a row{extra}.", { extra });
     } else {
       const winner = state.winner;
       const won = !!winner && winner.id === me;
-      this.resultKicker.textContent = won ? "Selamat!" : "Game selesai";
-      this.resultTitle.textContent = won ? "Kamu menang! 🎉" : `${winner?.name || "Pemain"} menang`;
+      this.resultKicker.textContent = won ? t("Congratulations!") : t("Game over");
+      this.resultTitle.textContent = won ? t("You win! 🎉") : t("{name} wins", { name: localizeName(winner?.name || "Player") });
       const why = winner?.reason === "forfeit"
-        ? "menang karena lawan terputus"
-        : "menyusun empat sejajar";
-      this.resultSub.textContent = `${winner?.name || "Pemain"} ${why}${duration ? ` · ${duration}` : ""}.`;
+        ? t("won because the opponent disconnected")
+        : t("made four in a row");
+      this.resultSub.textContent = t("{name} {reason}{extra}.", {
+        name: localizeName(winner?.name || "Player"),
+        reason: why,
+        extra,
+      });
     }
     this.againBtn.hidden = !host;
     this.againBtn.disabled = !host;
@@ -255,12 +273,12 @@ export class Connect4View {
       disc.setAttribute("aria-hidden", "true");
       const name = document.createElement("span");
       name.className = "c4-pname";
-      name.textContent = p.name + (p.id === me ? " (kamu)" : "");
+      name.textContent = localizeName(p.name) + (p.id === me ? " " + t("(you)") : "");
       li.append(disc, name);
       if (active) {
         const tag = document.createElement("span");
         tag.className = "c4-turn-tag";
-        tag.textContent = "giliran";
+        tag.textContent = t("turn");
         li.append(tag);
       }
       this.playersEl.append(li);
@@ -283,8 +301,8 @@ export class Connect4View {
       btn.className = "c4-col";
       btn.dataset.col = String(c);
       btn.disabled = !interactive || full;
-      btn.setAttribute("aria-label", `Kolom ${c + 1}${full ? ", penuh" : ": jatuhkan keping"}`);
-      btn.title = full ? `Kolom ${c + 1} penuh` : `Jatuhkan keping di kolom ${c + 1}`;
+      btn.setAttribute("aria-label", full ? t("Column {n}, full", { n: c + 1 }) : t("Column {n}: drop disc", { n: c + 1 }));
+      btn.title = full ? t("Column {n} full", { n: c + 1 }) : t("Drop a disc in column {n}", { n: c + 1 });
       if (interactive && !full) {
         btn.addEventListener("click", () => {
           if (this.canDrop()) this.send({ type: "c4_drop", column: c });
