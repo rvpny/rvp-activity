@@ -1,6 +1,10 @@
-# RVP Board — Discord Activity
+# RVP Activity — Discord Activity
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Connect Four** (Empat Sejajar), **Secret Word** (Kata Rahasia), **Barrier** (pawn duel), and **Box & Dot** (classic Dots and Boxes). Server is authoritative.
+
+Built with Node.js (Express + `ws`), SQLite (`node:sqlite`), and a Vite client using `@discord/embedded-app-sdk`.
 
 ## Language (i18n)
 - Default UI language is **English**; the header dropdown (next to the music controls, `#lang-select`) switches to **Bahasa Indonesia** and back. The choice persists in `localStorage` (`rvp-lang`) and never resets game state — only text is re-rendered.
@@ -71,13 +75,13 @@ Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based
 ## Box & Dot
 - **Classic Dots and Boxes**: draw one line between two adjacent dots per turn. Drawing the 4th side of a 1×1 box claims that box and you move again (chain as many boxes as you can close). When every edge is drawn, the player with the most boxes wins; a tie is a draw (possible on even box counts).
 - **Board modes** (host picks in the lobby, locked during a round):
-  - *Kecil*: 3×3 boxes (4×4 dots) — 2 players.
-  - *Sedang* (default): 4×4 boxes (5×5 dots) — 2 players.
-  - *Besar*: 5×5 boxes (6×6 dots) — 2 players.
+  - *Small*: 3×3 boxes (4×4 dots) — 2 players.
+  - *Medium* (default): 4×4 boxes (5×5 dots) — 2 players.
+  - *Large*: 5×5 boxes (6×6 dots) — 2 players.
   - *Trio*: 6×6 boxes (7×7 dots) — exactly 3 players.
-  - *Pesta*: 8×8 boxes (9×9 dots) — 3–4 players.
+  - *Party*: 8×8 boxes (9×9 dots) — 3–4 players.
 - **Turn order**: host moves first; turns rotate through all seated players (2–4). Seats are filled from connected humans up to the mode max; extras are spectators.
-- **Bot opponent**: only for 2-player modes when you are alone in the room; host adds one bot at **Mudah / Sedang / Sulit** in the lobby (mode Trio/Pesta disables the bot; switching to them drops it).
+- **Bot opponent**: only for 2-player modes when you are alone in the room; host adds one bot at **Mudah / Sedang / Sulit** in the lobby (Trio/Party disables the bot; switching to them drops it).
   - *Mudah*: random legal edge.
   - *Sedang*: takes any box it can close; otherwise picks the edge that creates the fewest 3-sided boxes for the opponent.
   - *Sulit*: simulates greedy captures for itself and the opponent, prefers moves that score boxes and avoid gifting them; keeps chaining captures while available.
@@ -89,7 +93,8 @@ Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based
 
 1. Install deps
 ```powershell
-cd C:\Users\Administrator\set-activity
+git clone https://github.com/rvpny/rvp-activity.git
+cd rvp-activity
 npm install
 npm --prefix client install
 ```
@@ -127,7 +132,7 @@ ingress:
     service: http://localhost:3001
   - service: http_status:404
 ```
-(cloudflared is at `C:\Program Files (x86)\cloudflared\cloudflared.exe` if it is not on `PATH`.)
+(Make sure `cloudflared` is on `PATH`, or use its full install path.)
 
 4. Discord Developer Portal
 - Activities → URL Mappings: `/` = `set.rvp.my.id`
@@ -145,9 +150,12 @@ Serve/tunnel port `3001` and point URL Mapping to that host.
 
 ## Test
 ```powershell
-npm test
 node --test client/test/*.test.js
+node --test server/test/*.test.js
 ```
+
+## License
+MIT — see [LICENSE](LICENSE).
 
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.

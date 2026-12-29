@@ -1683,6 +1683,6 @@ wss.on("connection", (ws) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`set-activity server on http://127.0.0.1:${PORT}`);
+  console.log(`rvp-activity server on http://127.0.0.1:${PORT}`);
   console.log(`serving client from ${CLIENT_DIST} (if built)`);
 });

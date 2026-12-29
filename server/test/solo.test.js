@@ -65,7 +65,7 @@ test("solo start reports solo, leave returns to lobby, restart resets stale solo
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Server startup timeout\n${serverOutput}`)), 5000);
       child.stdout.on("data", () => {
-        if (!serverOutput.includes("set-activity server on")) return;
+        if (!serverOutput.includes("rvp-activity server on")) return;
         clearTimeout(timer);
         resolve();
       });

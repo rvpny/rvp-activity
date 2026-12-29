@@ -50,7 +50,7 @@ test("only host can start/reshuffle; host transfers on disconnect", async () => 
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`Server startup timeout\n${serverOutput}`)), 5000);
       child.stdout.on("data", () => {
-        if (!serverOutput.includes("set-activity server on")) return;
+        if (!serverOutput.includes("rvp-activity server on")) return;
         clearTimeout(timer);
         resolve();
       });
