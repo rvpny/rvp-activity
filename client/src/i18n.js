@@ -464,6 +464,11 @@ const dynamicId = {
 
 const en = {};
 const id = { ...staticId, ...dynamicId };
+// Reverse map so applyStatic() can restore English text after a switch back from Indonesian.
+const idToEn = {};
+for (const [key, value] of Object.entries(id)) {
+  if (key !== value && !(value in idToEn)) idToEn[value] = key;
+}
 
 let current = readLang();
 
@@ -495,7 +500,7 @@ export function localizeName(name) {
 }
 
 function applyText(root) {
-  const display = (value) => t(value);
+  const display = (value) => (current === "id" ? t(value) : (idToEn[value] ?? value));
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const parent = node.parentElement;

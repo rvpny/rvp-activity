@@ -104,6 +104,9 @@ test("applyStatic translates text nodes and attributes in place", () => {
     assert.equal(attrs["data-x"], "keep");
     applyStatic(root);
     assert.equal(textNode.nodeValue, "  Belum ada pemain.  ", "idempotent");
+    setLang("en");
+    assert.equal(textNode.nodeValue, "  No players yet.  ", "switching back restores English");
+    assert.equal(attrs["aria-label"], "Mute sound");
   } finally {
     setLang("en");
     if (origDoc === undefined) delete globalThis.document;
