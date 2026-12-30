@@ -8,7 +8,7 @@ export const BGM_TRACKS = [
 export const DEFAULT_BGM_VOLUME = 70;
 // Both tracks share one tempo so transitions are seamless (opt B: sama rata, tanpa ramp).
 export const BGM_BPM = 96;
-const MAX_MASTER_GAIN = 0.8;
+const MAX_MASTER_GAIN = 1.2; // +50% loudness over the old 0.8 ceiling
 const STORAGE_VOLUME = "rvp-bgm-volume";
 const BAR_STEPS = 16;
 const LOOKAHEAD = 0.28;
