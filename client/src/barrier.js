@@ -112,6 +112,7 @@ export class BarrierView {
     this.lobbyPlayers.innerHTML = `<li class="empty">${t("Connecting...")}</li>`;
     this.turnName.textContent = t("Connecting...");
     this.turnBadge.textContent = t("Waiting");
+    this.modeBtnWall.textContent = t("🧱 Barrier");
     this.hintEl.textContent = t("Waiting for players...");
     this.startBtn.disabled = true;
     this.startNote.textContent = t("Connecting to the Barrier room...");
@@ -265,6 +266,7 @@ export class BarrierView {
     this.syncWallButtons();
 
     const wallsLeft = state.wallsLeft?.[me] ?? 0;
+    this.modeBtnWall.textContent = t("🧱 Barrier ({n})", { n: wallsLeft });
     const canPlace = myTurn && wallsLeft > 0;
     this.modeBtnWall.disabled = !canPlace;
     if (!canPlace && this.mode === "wall") {
@@ -318,7 +320,7 @@ export class BarrierView {
       const walls = document.createElement("span");
       walls.className = "br-walls-left";
       const left = state.wallsLeft?.[p.id] ?? 0;
-      walls.textContent = left;
+      walls.textContent = t("🧱 {n} left", { n: left });
       walls.title = t("{n} barriers left", { n: left });
       li.append(side, name, walls);
       if (active) {

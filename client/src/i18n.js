@@ -198,6 +198,8 @@ const staticId = {
   "solid / striped / empty": "solid / garis / kosong",
   "🚶 Move": "🚶 Jalan",
   "🧱 Barrier": "🧱 Penghalang",
+  "🧱 {n} left": "🧱 sisa {n}",
+  "🧱 Barrier ({n})": "🧱 Penghalang ({n})",
 };
 
 const dynamicId = {
