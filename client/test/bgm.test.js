@@ -200,11 +200,11 @@ test("bgm volume control persists and updates the live master gain", async () =>
     unlockBgm();
     const ctx = created.last;
     const masterGain = ctx.gains[0].gain;
-    assert.ok(Math.abs(masterGain.lastSet - 0.8 * 0.7) < 1e-9, "default volume maps to 70% of max gain");
+    assert.ok(Math.abs(masterGain.lastSet - 1.2 * 0.7) < 1e-9, "default volume maps to 70% of max gain");
 
     assert.equal(setBgmVolume(25), 25);
     assert.equal(store.get("rvp-bgm-volume"), "25");
-    assert.deepEqual(masterGain.targets, [0.2]);
+    assert.deepEqual(masterGain.targets, [0.3]);
     assert.equal(setBgmVolume(250), 100);
     assert.equal(setBgmVolume(-10), 0);
     assert.ok(Math.abs(masterGain.targets.at(-1) - 0.0001) < 1e-9, "zero volume clamps to a silent gain");
