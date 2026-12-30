@@ -926,3 +926,49 @@ kbd {
   .bd-edge-v { width: 24px; }
   .bd-pname { max-width: 110px; }
 }
+
+/* Barrier & Box & Dot: fit the game table in the viewport so the page never scrolls vertically */
+body:has(#br-game:not([hidden])), body:has(#bd-game:not([hidden])) { height: 100vh; height: 100dvh; }
+body:has(#br-game:not([hidden])) #app, body:has(#bd-game:not([hidden])) #app {
+  height: 100%; display: flex; flex-direction: column; padding-bottom: 12px;
+}
+body:has(#br-game:not([hidden])) main, body:has(#bd-game:not([hidden])) main {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+}
+body:has(#br-game:not([hidden])) .status, body:has(#bd-game:not([hidden])) .status { flex: none; }
+body:has(#br-game:not([hidden])) #barrier-view:not([hidden]),
+body:has(#bd-game:not([hidden])) #boxdot-view:not([hidden]) {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+}
+body:has(#br-game:not([hidden])) #br-game, body:has(#bd-game:not([hidden])) #bd-game { flex: 1; min-height: 0; }
+body:has(#br-game:not([hidden])) .br-wrap, body:has(#bd-game:not([hidden])) .br-wrap {
+  height: 100%; min-height: 0; display: flex; flex-direction: column;
+}
+body:has(#br-game:not([hidden])) .br-wrap > .yz-table,
+body:has(#bd-game:not([hidden])) .br-wrap > .yz-table {
+  flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+body:has(#br-game:not([hidden])) .br-wrap > .yz-table {
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+}
+.board-fit { min-height: 0; min-width: 0; display: grid; place-items: center; container-type: size; }
+.board-fit > .br-board, .board-fit > .bd-board {
+  width: min(100cqw, 100cqh); height: auto; max-width: none; max-height: none;
+  aspect-ratio: 1 / 1; margin: 0;
+}
+@media (max-height: 600px) {
+  body:has(#br-game:not([hidden])) .br-wrap, body:has(#bd-game:not([hidden])) .br-wrap { gap: 6px; }
+  body:has(#br-game:not([hidden])) .br-wrap > .yz-table,
+  body:has(#bd-game:not([hidden])) .br-wrap > .yz-table { gap: 5px; padding: 8px 10px; }
+  body:has(#br-game:not([hidden])) .yz-hint, body:has(#bd-game:not([hidden])) .yz-hint { display: none; }
+  body:has(#br-game:not([hidden])) .yz-turn-label, body:has(#bd-game:not([hidden])) .yz-turn-label { display: none; }
+  body:has(#br-game:not([hidden])) .yz-turn-row, body:has(#bd-game:not([hidden])) .yz-turn-row { margin-bottom: 0; }
+  body:has(#br-game:not([hidden])) .yz-turn-row h2, body:has(#bd-game:not([hidden])) .yz-turn-row h2 { font-size: 19px; }
+  body:has(#br-game:not([hidden])) .c4-players, body:has(#bd-game:not([hidden])) .c4-players { gap: 4px; }
+  body:has(#br-game:not([hidden])) .br-player, body:has(#bd-game:not([hidden])) .bd-player { padding: 3px 8px; font-size: 11px; }
+  body:has(#br-game:not([hidden])) .yz-result, body:has(#bd-game:not([hidden])) .yz-result { padding: 9px 12px; border-radius: 14px; }
+  body:has(#br-game:not([hidden])) .yz-result h2, body:has(#bd-game:not([hidden])) .yz-result h2 { font-size: 20px; margin-bottom: 2px; }
+  body:has(#br-game:not([hidden])) .yz-result-sub, body:has(#bd-game:not([hidden])) .yz-result-sub { margin-bottom: 6px; font-size: 12px; }
+  body:has(#br-game:not([hidden])) .yz-result-actions .btn,
+  body:has(#bd-game:not([hidden])) .yz-result-actions .btn { min-height: 32px; padding: 7px 10px; font-size: 12px; }
+}
