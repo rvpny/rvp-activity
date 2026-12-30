@@ -75,11 +75,14 @@ function wallInvalidReason(walls, size, orient, r, c) {
   if (r < 0 || r >= slots || c < 0 || c >= slots) return "Penghalang di luar papan.";
   if (wallAt(walls, orient === "h", size, r, c)) return "Sudah ada penghalang di situ.";
   if (orient === "h") {
-    if (wallAt(walls, true, size, r, c - 1) || wallAt(walls, true, size, r, c + 1)) {
-      return "Penghalang menyilang penghalang lain.";
+    // Forbidden: vertical walls crossing (r,c), ending on h (r,c), or touching h's ends from above/below.
+    for (const [vr, vc] of [[r, c], [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+      if (wallAt(walls, false, size, vr, vc)) return "Penghalang menyilang penghalang lain.";
     }
-  } else if (wallAt(walls, false, size, r - 1, c) || wallAt(walls, false, size, r + 1, c)) {
-    return "Penghalang menyilang penghalang lain.";
+  } else {
+    for (const [hr, hc] of [[r, c], [r, c - 1], [r, c + 1], [r - 1, c], [r + 1, c]]) {
+      if (wallAt(walls, true, size, hr, hc)) return "Penghalang menyilang penghalang lain.";
+    }
   }
   return null;
 }
@@ -98,50 +101,69 @@ export function wallBlockedReason(walls, size, pawn, goalRow, orient, r, c) {
 export function canPlaceWall(state, orient, r, c) {
   const bad = wallInvalidReason(state.walls, state.size, orient, r, c);
   if (bad) return bad;
-  for (const id of state.seats) {
+  const size = state.size;
+  const idx = wallSlotIndex(size, orient, r, c);
+  const before = state.seats.map((id) => {
+    const goal = state.seats[0] === id ? 0 : size - 1;
+    const oppId = state.seats.find((s) => s !== id);
     const pawn = state.positions[id];
-    const goal = state.seats[0] === id ? 0 : state.size - 1;
-    const blocked = wallBlockedReason(state.walls, state.size, pawn, goal, orient, r, c);
-    if (blocked) return blocked;
+    const opp = oppId ? state.positions[oppId] : null;
+    return { pawn, goal, opp, dist: distanceToRow(state.walls, size, pawn, goal) };
+  });
+  state.walls[idx] = 1;
+  let blocked = null;
+  try {
+    for (const item of before) {
+      if (item.dist !== Infinity && distanceToRow(state.walls, size, item.pawn, item.goal) === Infinity) {
+        blocked = "Penghalang menutup total jalan pemain.";
+        break;
+      }
+      if (movesFrom(state.walls, size, item.pawn, item.opp).length === 0) {
+        blocked = "Penghalang mengurung pemain.";
+        break;
+      }
+    }
+  } finally {
+    state.walls[idx] = 0;
   }
-  return null;
+  return blocked;
 }
 
-export function pawnMoves(state, id) {
-  const size = state.size;
-  const from = state.positions[id];
-  const oppId = state.seats.find((s) => s !== id);
-  const opp = oppId ? state.positions[oppId] : null;
+function movesFrom(walls, size, from, opp) {
   const moves = [];
-  const step = (r, c) => {
-    if (!inside(size, r, c)) return false;
-    if (opp && opp.r === r && opp.c === c) return false;
-    if (edgeBlocked(state.walls, size, from.r, from.c, r, c)) return false;
-    moves.push({ r, c });
-    return true;
-  };
   for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-    if (step(from.r + dr, from.c + dc)) continue;
-    if (!opp || opp.r !== from.r + dr || opp.c !== from.c + dc) continue;
-    // Blocked by the opponent: straight jump first, diagonal jump if that is blocked.
-    const sr = opp.r;
-    const sc = opp.c;
-    const lr = sr + dr;
-    const lc = sc + dc;
-    const straightOpen = inside(size, lr, lc) && !edgeBlocked(state.walls, size, sr, sc, lr, lc);
-    if (straightOpen) {
-      moves.push({ r: lr, c: lc });
-    } else {
-      for (const [ddr, ddc] of dr !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) {
-        const nr = sr + ddr;
-        const nc = sc + ddc;
-        if (!inside(size, nr, nc) || (nr === from.r && nc === from.c)) continue;
-        if (edgeBlocked(state.walls, size, sr, sc, nr, nc)) continue;
-        moves.push({ r: nr, c: nc });
+    const nr = from.r + dr;
+    const nc = from.c + dc;
+    if (!inside(size, nr, nc)) continue;
+    if (opp && opp.r === nr && opp.c === nc) {
+      // Opponent is directly ahead: only jump if the gap to the opponent is open.
+      if (edgeBlocked(walls, size, from.r, from.c, nr, nc)) continue;
+      // Straight jump first, diagonal jump if that landing is blocked.
+      const lr = nr + dr;
+      const lc = nc + dc;
+      if (inside(size, lr, lc) && !edgeBlocked(walls, size, nr, nc, lr, lc)) {
+        moves.push({ r: lr, c: lc });
+      } else {
+        for (const [ddr, ddc] of dr !== 0 ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]) {
+          const r = nr + ddr;
+          const c = nc + ddc;
+          if (!inside(size, r, c) || (r === from.r && c === from.c)) continue;
+          if (edgeBlocked(walls, size, nr, nc, r, c)) continue;
+          moves.push({ r, c });
+        }
       }
+    } else if (!edgeBlocked(walls, size, from.r, from.c, nr, nc)) {
+      moves.push({ r: nr, c: nc });
     }
   }
   return moves;
+}
+
+export function pawnMoves(state, id) {
+  const from = state.positions[id];
+  const oppId = state.seats.find((s) => s !== id);
+  const opp = oppId ? state.positions[oppId] : null;
+  return movesFrom(state.walls, state.size, from, opp);
 }
 
 // Walls that could block the edge between two adjacent squares; all are validated by canPlaceWall.

@@ -7,6 +7,7 @@ import {
   BR_DEFAULT_MODE,
   canPlaceWall,
   pawnMoves,
+  wallSlotIndex,
 } from "../src/game/barrier.js";
 
 function seatTwo(room) {
@@ -74,6 +75,61 @@ describe("BarrierRoom", () => {
     // We expect either it's invalid or the wall doesn't block (so the test passes)
     // Just verify the function doesn't crash
     assert.ok(check === null || typeof check === "string");
+  });
+
+  it("cannot jump over the opponent through a wall between them", () => {
+    const room = new BarrierRoom("test");
+    seatTwo(room);
+    room.positions.a = { r: 3, c: 3 };
+    room.positions.b = { r: 2, c: 3 };
+    room.walls[wallSlotIndex(room.size, "h", 2, 3)] = 1;
+    const moves = pawnMoves(room.snapshot(), "a");
+    assert.ok(!moves.some((m) => m.r === 1 && m.c === 3), "no straight jump through wall");
+    assert.ok(!moves.some((m) => m.r === 2 && (m.c === 2 || m.c === 4)), "no diagonal jump through wall");
+    // normal sideways/down moves still work
+    assert.ok(moves.some((m) => m.r === 3 && m.c === 2));
+  });
+
+  it("allows jumping over the opponent when the gap is open", () => {
+    const room = new BarrierRoom("test");
+    seatTwo(room);
+    room.positions.a = { r: 3, c: 3 };
+    room.positions.b = { r: 2, c: 3 };
+    const straight = pawnMoves(room.snapshot(), "a");
+    assert.ok(straight.some((m) => m.r === 1 && m.c === 3), "straight jump available");
+
+    // Wall behind the opponent blocks the landing: diagonal jump instead.
+    room.walls[wallSlotIndex(room.size, "h", 1, 3)] = 1;
+    const diagonal = pawnMoves(room.snapshot(), "a");
+    assert.ok(!diagonal.some((m) => m.r === 1 && m.c === 3));
+    assert.ok(diagonal.some((m) => m.r === 2 && m.c === 2));
+    assert.ok(diagonal.some((m) => m.r === 2 && m.c === 4));
+  });
+
+  it("rejects crossing walls and allows corner-touching walls", () => {
+    const room = new BarrierRoom("test");
+    seatTwo(room);
+    room.walls[wallSlotIndex(room.size, "h", 2, 2)] = 1;
+    assert.equal(canPlaceWall(room.snapshot(), "v", 2, 2), "Penghalang menyilang penghalang lain.");
+    assert.equal(canPlaceWall(room.snapshot(), "v", 2, 1), "Penghalang menyilang penghalang lain.");
+    assert.equal(canPlaceWall(room.snapshot(), "v", 1, 1), null); // corner touch only
+  });
+
+  it("rejects a wall that traps the opponent with no legal move", () => {
+    const room = new BarrierRoom("test");
+    seatTwo(room);
+    // Pawn a at (1,3) is directly below opponent b at (0,3); side moves and diagonal
+    // jumps are walled off, then blocking the square below would cage a completely.
+    room.positions.a = { r: 1, c: 3 };
+    room.positions.b = { r: 0, c: 3 };
+    room.walls[wallSlotIndex(room.size, "v", 0, 2)] = 1;
+    room.walls[wallSlotIndex(room.size, "v", 0, 3)] = 1;
+    room.turnId = "b";
+    const res = room.placeWall("b", "h", 1, 3);
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /menyilang|mengurung/);
+    // Downward escape stays open, so a still has a legal move.
+    assert.ok(pawnMoves(room.snapshot(), "a").some((m) => m.r === 2 && m.c === 3));
   });
 
   it("forfeit gives win to opponent", () => {

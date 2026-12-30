@@ -349,7 +349,7 @@ export class BarrierView {
     const wallSlots = size - 1;
     const vBase = wallSlots * wallSlots;
     const wallMode = interactive && this.mode === "wall" && wallsLeft;
-    const legalMoves = (interactive && this.mode === "move") ? this._legalMoves(state) : [];
+    const legalMoves = (interactive && this.mode === "move") ? (state.legalMoves || []) : [];
     const cell = 100 / size;
     const slotFrom = (orient, r, c) => {
       const el = document.createElement("button");
@@ -440,43 +440,6 @@ export class BarrierView {
     frag.appendChild(wallWrap);
 
     this.boardEl.appendChild(frag);
-  }
-
-  _legalMoves(state) {
-    if (!state || !state.positions || !state.seats || !this.me) return [];
-    // Client-side preview: compute the 4-direction + jump moves from the client's pawn
-    const size = state.size || 7;
-    const pos = state.positions[this.me];
-    if (!pos) return [];
-    const oppId = state.seats.find((s) => s !== this.me);
-    const opp = oppId ? state.positions[oppId] : null;
-    const moves = [];
-    const inside = (r, c) => r >= 0 && r < size && c >= 0 && c < size;
-
-    // Check edge blocked (simplified — uses server for validation)
-    const blocked = (r1, c1, r2, c2) => {
-      const idx = (r1, c1, r2, c2) => {
-        if (r1 === r2) { // horizontal move
-          const c = Math.min(c1, c2);
-          const idx2 = r1 * (size - 1) + c;
-          return state.walls?.[idx2] === 1;
-        } else { // vertical move
-          const vBase = (size - 1) * (size - 1);
-          const r = Math.min(r1, r2);
-          const idx2 = vBase + r * (size - 1) + c1;
-          return state.walls?.[idx2] === 1;
-        }
-      };
-      return idx(r1, c1, r2, c2);
-    };
-
-    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nr = pos.r + dr;
-      const nc = pos.c + dc;
-      if (!inside(nr, nc) || (opp && opp.r === nr && opp.c === nc)) continue;
-      if (!blocked(pos.r, pos.c, nr, nc)) moves.push({ r: nr, c: nc });
-    }
-    return moves;
   }
 
   canAct() {

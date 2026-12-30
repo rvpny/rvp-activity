@@ -59,8 +59,8 @@ Built with Node.js (Express + `ws`), SQLite (`node:sqlite`), and a Vite client u
 ## Barrier
 - **Pawn duel board**: 2 players (or 1 player + bot when solo) race to reach the opponent's back row. Host moves first.
 - **Board sizes**: choose **Cepat** (7×7, 6 walls each) or **Klasik** (9×9, 10 walls each) in the lobby before starting. Mode cannot change mid-round.
-- **Each turn**: either **move** 1 step orthogonally, or **place** one 2-cell wall on a groove between cells. Walls cannot cross or overlap, and neither pawn may be blocked from its goal (server validates via BFS pathfinding).
-- **Jumping**: if the opponent is directly ahead and the cell behind them is free, jump over them; otherwise jump diagonally left or right.
+- **Each turn**: either **move** 1 step orthogonally, or **place** one 2-cell wall on a groove between cells. Walls cannot cross or overlap, neither pawn may be blocked from reaching its goal (server validates via BFS pathfinding), and a wall may never leave a pawn with zero legal moves (no trapping/caging).
+- **Jumping**: if the opponent is directly ahead, the square between must be open (no wall in between); jump straight over them if that square is open, otherwise jump diagonally left or right.
 - **Win**: first to place your pawn on the opponent's home row wins.
 - **Bot opponent**: only available when you are alone in the room. Host adds one bot at **Mudah / Sedang / Sulit** in the lobby. With 2+ humans, the bot slot is hidden — humans play each other.
   - *Mudah*: random legal move, 75% chance to move rather than place a wall.

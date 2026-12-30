@@ -638,6 +638,7 @@ const SERVER_EXACT = {
   "Sudah ada penghalang di situ.": ["A barrier is already there.", "Sudah ada penghalang di situ."],
   "Penghalang menyilang penghalang lain.": ["The barrier crosses another barrier.", "Penghalang menyilang penghalang lain."],
   "Penghalang menutup total jalan pemain.": ["The barrier completely blocks a player's path.", "Penghalang menutup total jalan pemain."],
+  "Penghalang mengurung pemain.": ["The barrier would trap a player with no legal move.", "Penghalang mengurung pemain."],
   "Mode tidak dikenal.": ["Unknown mode.", "Mode tidak dikenal."],
   "Tujuan tidak valid.": ["Invalid destination.", "Tujuan tidak valid."],
   "Langkah tidak valid.": ["Invalid move.", "Langkah tidak valid."],
