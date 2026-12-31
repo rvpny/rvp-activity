@@ -504,15 +504,18 @@ kbd {
 .yz-layout { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 16px; align-items: start; justify-content: center; }
 .yz-main { display: grid; gap: 12px; min-width: 0; }
 .yz-result {
-  background: radial-gradient(420px 180px at 100% 0%, rgba(255, 200, 120, .38), transparent 68%), var(--panel);
-  border: 1px solid #fff; border-radius: 20px; padding: 17px; box-shadow: var(--shadow);
+  background:
+    radial-gradient(420px 180px at 100% 0%, rgba(255, 200, 120, .38), transparent 68%),
+    var(--panel);
+  border: 1px solid #fff; border-radius: 24px; padding: 22px;
+  box-shadow: 0 8px 0 rgba(10, 32, 27, .28), 0 30px 70px rgba(6, 24, 20, .4);
   animation: resultIn 220ms cubic-bezier(.2, .8, .2, 1);
 }
-.yz-result-kicker { margin: 0 0 3px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-weight: 900; }
-.yz-result h2 { margin: 0 0 5px; font-size: clamp(24px, 5vw, 34px); line-height: 1.03; letter-spacing: -.04em; font-weight: 900; }
-.yz-result-sub { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.yz-result-kicker { margin: 0 0 4px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); font-weight: 900; }
+.yz-result h2 { margin: 0 0 5px; font-size: clamp(26px, 6vw, 38px); line-height: 1.02; letter-spacing: -.04em; font-weight: 900; }
+.yz-result-sub { margin: 0 0 15px; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .yz-result-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.yz-result-actions .btn { flex: 1 1 170px; }
+.yz-result-actions .btn { flex: 1 1 160px; }
 .yz-result-actions .help { margin: 0; }
 .yz-table {
   background:
@@ -619,7 +622,7 @@ kbd {
   .yz-scorecard .yz-cat-col { min-width: 112px; max-width: 124px; font-size: 11px; }
   .yz-player-head { min-width: 84px; }
   .yz-pick-btn { min-height: 30px; }
-  .yz-result { padding: 14px; border-radius: 18px; }
+  .yz-result { padding: 17px; border-radius: 20px; }
 }
 @media (max-width: 380px) {
   .yz-dice { gap: 5px; }
