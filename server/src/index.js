@@ -41,6 +41,8 @@ import {
 } from "./game/boxdot.js";
 import { chooseBotAction as chooseBdBotAction } from "./game/boxdot-bot.js";
 import { openDb } from "./db.js";
+import { ReversiStore } from "./game/reversi.js";
+import { WordchainStore } from "./game/wordchain.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3001);
@@ -82,6 +84,8 @@ const barrierRooms = new BarrierStore({ max: 100 });
 const barrierBotTimers = new Map();
 const bdRooms = new BdStore({ max: 100 });
 const bdBotTimers = new Map();
+const reversiRooms = new ReversiStore({ max: 100 });
+const wordchainRooms = new WordchainStore({ max: 100 });
 
 function persistRoom(room) {
   if (room.phase === "playing") db.saveRoomState(room.id, room.persistable());
@@ -322,6 +326,8 @@ const RATE_MS = {
   br_move: 120, br_wall: 120, br_add_bot: 300, br_remove_bot: 300,
   bd_start: 500, bd_again: 500, bd_lobby: 500, bd_mode: 200,
   bd_edge: 100, bd_add_bot: 300, bd_remove_bot: 300,
+  rv_start: 500, rv_again: 500, rv_lobby: 500, rv_place: 100,
+  wc_start: 500, wc_again: 500, wc_lobby: 500, wc_word: 150,
 };
 const REACTIONS = new Set(["🔥", "👏", "😄", "🤯", "🧠", "💀"]);
 function allowRate(ws, type) {
@@ -336,7 +342,7 @@ function allowRate(ws, type) {
 }
 
 function clientGame(client) {
-  if (client.game === "yahtzee" || client.game === "connect4" || client.game === "kata" || client.game === "barrier" || client.game === "boxdot") return client.game;
+  if (["yahtzee", "connect4", "kata", "barrier", "boxdot", "reversi", "wordchain"].includes(client.game)) return client.game;
   return "set";
 }
 
@@ -375,6 +381,12 @@ function connectedPlayers(roomId, game = "set", exclude = null) {
     players.set(id, { id, name: String(client.user?.name || "Player").slice(0, 32) });
   }
   return [...players.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function orderedPlayers(roomId, game) {
+  const host = hostId(roomId, game);
+  return connectedPlayers(roomId, game).sort((a, b) =>
+    (a.id === host ? -1 : 0) - (b.id === host ? -1 : 0) || a.name.localeCompare(b.name));
 }
 
 function yahtzeeUsers(roomId) {
@@ -1310,6 +1322,112 @@ function handleYahtzeeMessage(ws, msg) {
   }
 }
 
+function handleWordchainMessage(ws, msg) {
+  const room = wordchainRooms.peek(ws.roomId);
+  if (!room) return;
+  const error = (message) => safeSend(ws, { type: "wc_error", message });
+
+  if (msg.type === "wc_start" || msg.type === "wc_again") {
+    if (!isHost(ws)) return error("Hanya host yang bisa memulai.");
+    if (!allowRate(ws, msg.type)) return error("Terlalu cepat.");
+    const users = orderedPlayers(room.id, "wordchain");
+    const res = msg.type === "wc_start" ? room.start(users) : room.again(users);
+    if (!res.ok) return error(res.reason);
+    const first = room.players.get(room.turnId);
+    return wordchainBroadcast(room, {
+      notice: `Sambung Kata dimulai! ${first?.name || "Pemain"} jalan pertama.`,
+    });
+  }
+
+  if (msg.type === "wc_word") {
+    if (!allowRate(ws, "wc_word")) return error("Terlalu cepat.");
+    const res = room.submit(ws.user.id, msg.word);
+    if (!res.ok) return error(res.reason);
+    const notice = res.snapshot.phase === "finished"
+      ? wordchainResultNotice(room)
+      : `${ws.user.name} memainkan ${res.word}.`;
+    return wordchainBroadcast(room, { notice });
+  }
+
+  if (msg.type === "wc_lobby") {
+    if (!isHost(ws)) return error("Hanya host yang bisa kembali ke lobby.");
+    if (!allowRate(ws, "wc_lobby")) return error("Terlalu cepat.");
+    room.toLobby();
+    return wordchainBroadcast(room, { notice: "Kembali ke lobby Sambung Kata." });
+  }
+}
+
+function wordchainResultNotice(room) {
+  if (room.winner?.tied) return "Sambung Kata selesai - seri!";
+  return `${room.winner?.name || "Pemain"} menang Sambung Kata!`;
+}
+
+function wordchainBroadcast(room, extra = {}, skip = null) {
+  const msg = {
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "wordchain"),
+    hostId: hostId(room.id, "wordchain"),
+    ...extra,
+  };
+  for (const client of wss.clients) {
+    if (client !== skip
+      && client.readyState === client.OPEN
+      && client.roomId === room.id
+      && clientGame(client) === "wordchain") safeSend(client, msg);
+  }
+}
+
+function handleReversiMessage(ws, msg) {
+  const room = reversiRooms.peek(ws.roomId);
+  if (!room) return;
+  const error = (message) => safeSend(ws, { type: "rv_error", message });
+
+  if (msg.type === "rv_start" || msg.type === "rv_again") {
+    if (!isHost(ws)) return error("Hanya host yang bisa memulai.");
+    if (!allowRate(ws, msg.type)) return error("Terlalu cepat.");
+    const users = orderedPlayers(room.id, "reversi");
+    const res = msg.type === "rv_start" ? room.start(users) : room.again(users);
+    if (!res.ok) return error(res.reason);
+    return reversiBroadcast(room, { notice: "Reversi dimulai!" });
+  }
+
+  if (msg.type === "rv_place") {
+    if (!allowRate(ws, "rv_place")) return error("Terlalu cepat.");
+    const res = room.place(ws.user.id, msg.cell);
+    if (!res.ok) return error(res.reason);
+    return reversiBroadcast(room, {
+      notice: res.snapshot.phase === "finished" ? reversiResultNotice(room) : "Langkah dimainkan.",
+    });
+  }
+
+  if (msg.type === "rv_lobby") {
+    if (!isHost(ws)) return error("Hanya host yang bisa kembali ke lobby.");
+    if (!allowRate(ws, "rv_lobby")) return error("Terlalu cepat.");
+    room.toLobby();
+    return reversiBroadcast(room, { notice: "Kembali ke lobby Reversi." });
+  }
+}
+
+function reversiResultNotice(room) {
+  if (room.winner?.tied) return "Reversi selesai - seri!";
+  return `${room.winner?.name || "Pemain"} menang Reversi!`;
+}
+
+function reversiBroadcast(room, extra = {}, skip = null) {
+  const msg = {
+    ...room.snapshot(),
+    connected: connectedPlayers(room.id, "reversi"),
+    hostId: hostId(room.id, "reversi"),
+    ...extra,
+  };
+  for (const client of wss.clients) {
+    if (client !== skip
+      && client.readyState === client.OPEN
+      && client.roomId === room.id
+      && clientGame(client) === "reversi") safeSend(client, msg);
+  }
+}
+
 wss.on("connection", (ws) => {
   ws.roomId = "local";
   ws.user = { id: "anon-" + Math.random().toString(36).slice(2, 8), name: "Player" };
@@ -1321,7 +1439,7 @@ wss.on("connection", (ws) => {
     if (msg.type === "hello") {
       // Discord Activity instance groups players; local dev falls back to one room.
       const roomKey = cleanRoomKey(msg.room);
-      const game = ["yahtzee", "connect4", "kata", "barrier", "boxdot"].includes(msg.game) ? msg.game : "set";
+      const game = ["yahtzee", "connect4", "kata", "barrier", "boxdot", "reversi", "wordchain"].includes(msg.game) ? msg.game : "set";
       const sharedRoomId = roomKey;
       const oldRoomId = ws.roomId;
       const oldGame = clientGame(ws);
@@ -1375,6 +1493,26 @@ wss.on("connection", (ws) => {
             }
             bdBroadcast(old, extra);
             syncBdBotTimer(old);
+          }
+        } else if (oldGame === "reversi") {
+          const old = reversiRooms.peek(oldRoomId);
+          if (old) {
+            const extra = {};
+            if (old.phase === "playing" && oldUserId) {
+              const fres = old.forfeit(oldUserId);
+              if (fres.ok) extra.notice = reversiResultNotice(old);
+            }
+            reversiBroadcast(old, extra);
+          }
+        } else if (oldGame === "wordchain") {
+          const old = wordchainRooms.peek(oldRoomId);
+          if (old) {
+            const extra = {};
+            if (old.phase === "playing" && oldUserId) {
+              const fres = old.forfeit(oldUserId);
+              if (fres.ok) extra.notice = wordchainResultNotice(old);
+            }
+            wordchainBroadcast(old, extra);
           }
         } else broadcastPlayers(oldRoomId);
       }
@@ -1446,6 +1584,42 @@ wss.on("connection", (ws) => {
         return;
       }
 
+      if (game === "wordchain") {
+        const room = wordchainRooms.get(roomKey);
+        room.addPlayer(ws.user);
+        const notice = room.phase === "lobby"
+          ? "Pilih pemain, lalu host mulai Sambung Kata."
+          : room.phase === "playing"
+            ? "Game Sambung Kata sedang berjalan."
+            : "Game selesai. Host bisa main lagi atau kembali ke lobby.";
+        safeSend(ws, {
+          ...room.snapshot(),
+          connected: connectedPlayers(room.id, "wordchain"),
+          hostId: hostId(room.id, "wordchain"),
+          notice,
+        });
+        wordchainBroadcast(room, { notice: `${name} bergabung.` }, ws);
+        return;
+      }
+
+      if (game === "reversi") {
+        const room = reversiRooms.get(roomKey);
+        room.addPlayer(ws.user);
+        const notice = room.phase === "lobby"
+          ? "Pilih pemain, lalu host mulai Reversi."
+          : room.phase === "playing"
+            ? "Game Reversi sedang berjalan."
+            : "Game selesai. Host bisa main lagi atau kembali ke lobby.";
+        safeSend(ws, {
+          ...room.snapshot(),
+          connected: connectedPlayers(room.id, "reversi"),
+          hostId: hostId(room.id, "reversi"),
+          notice,
+        });
+        reversiBroadcast(room, { notice: `${name} bergabung.` }, ws);
+        return;
+      }
+
       const room = rooms.get(roomKey);
       room.upsertPlayer(ws.user);
       const notice = room.phase === "lobby"
@@ -1466,6 +1640,14 @@ wss.on("connection", (ws) => {
     }
     if (clientGame(ws) === "kata") {
       handleKataMessage(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "wordchain") {
+      handleWordchainMessage(ws, msg);
+      return;
+    }
+    if (clientGame(ws) === "reversi") {
+      handleReversiMessage(ws, msg);
       return;
     }
     if (clientGame(ws) === "barrier") {
@@ -1650,6 +1832,28 @@ wss.on("connection", (ws) => {
       const room = kataRooms.peek(ws.roomId);
       if (!room) return;
       kataBroadcast(room);
+      return;
+    }
+    if (clientGame(ws) === "wordchain") {
+      const room = wordchainRooms.peek(ws.roomId);
+      if (!room) return;
+      const extra = {};
+      if (room.phase === "playing") {
+        const res = room.forfeit(ws.user?.id);
+        if (res.ok) extra.notice = wordchainResultNotice(room);
+      }
+      wordchainBroadcast(room, extra);
+      return;
+    }
+    if (clientGame(ws) === "reversi") {
+      const room = reversiRooms.peek(ws.roomId);
+      if (!room) return;
+      const extra = {};
+      if (room.phase === "playing") {
+        const res = room.forfeit(ws.user?.id);
+        if (res.ok) extra.notice = reversiResultNotice(room);
+      }
+      reversiBroadcast(room, extra);
       return;
     }
     if (clientGame(ws) === "barrier") {

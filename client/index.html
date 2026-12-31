@@ -174,6 +174,42 @@
               </ul>
               <button id="pick-boxdot" class="btn" type="button">Play Box &amp; Dot</button>
             </article>
+
+            <article class="game-card game-reversi">
+              <div class="game-art rv-art" aria-hidden="true">
+                <span class="rv-disc d1"></span>
+                <span class="rv-disc d2"></span>
+                <span class="rv-disc d1"></span>
+                <span class="rv-disc d2"></span>
+              </div>
+              <p class="game-tag">Turn-based · 8×8 duel</p>
+              <h3>Reversi</h3>
+              <p class="game-desc">Place a disc so it traps a line of your opponent's discs, then flip them to your colour. Most discs on the board wins.</p>
+              <ul class="game-points">
+                <li>2 players in one room</li>
+                <li>8×8 Othello board</li>
+                <li>Flips, passes, and scores checked by the server</li>
+              </ul>
+              <button id="pick-reversi" class="btn" type="button">Play Reversi</button>
+            </article>
+
+            <article class="game-card game-wordchain">
+              <div class="game-art wc-art" aria-hidden="true">
+                <span class="art-tile t1">K</span>
+                <span class="art-tile t2">A</span>
+                <span class="art-tile t3">M</span>
+                <span class="art-tile t4">U</span>
+              </div>
+              <p class="game-tag">Party · Word chain</p>
+              <h3>Sambung Kata</h3>
+              <p class="game-desc">Take turns adding an Indonesian word that starts with the last letter of the previous word. No repeats; most words wins.</p>
+              <ul class="game-points">
+                <li>2 or more players in one room</li>
+                <li>5 turns per player</li>
+                <li>Words 2-24 letters, checked by the server</li>
+              </ul>
+              <button id="pick-wordchain" class="btn" type="button">Play Sambung Kata</button>
+            </article>
           </div>
 
           <p class="home-foot">Rooms follow the Activity instance. Switch games anytime via the <strong>← Home</strong>, or reopen the same game to continue.</p>
@@ -715,6 +751,131 @@
                 </div>
                 <ol id="kata-standings" class="kata-standings"></ol>
                 <p class="help yz-card-note">Correct answer +10 points. Max 3 wrong guesses per round; attempts reset each round.</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section id="reversi-view" hidden aria-labelledby="rv-title">
+          <section id="rv-lobby" class="yz-lobby panel">
+            <div class="lobby-hero">
+              <div>
+                <p class="kicker">Disc table</p>
+                <h2 id="rv-title">Reversi</h2>
+                <p class="lobby-desc">Place a disc so it traps a line of your opponent's discs, then flip them to your colour. The player with the most discs when the board is full wins.</p>
+              </div>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>8×8 board</span>
+                <span>Flips in 8 directions</span>
+                <span>2 players</span>
+              </div>
+            </div>
+            <div class="lobby-grid yz-lobby-grid">
+              <div class="lobby-card">
+                <h2>Players in room</h2>
+                <ul id="rv-players" class="players"></ul>
+              </div>
+              <div class="lobby-card yz-lobby-info">
+                <h2>Ready to flip?</h2>
+                <p class="help">A move is legal only when it flips at least one opponent disc. If you have no legal move, your turn is skipped automatically.</p>
+                <button id="rv-start" class="btn" type="button" disabled>Start Reversi</button>
+                <p id="rv-start-note" class="help yz-start-note">Only the host can start.</p>
+              </div>
+            </div>
+          </section>
+          <section id="rv-game" hidden>
+            <div class="c4-wrap rv-wrap">
+              <div id="rv-result" class="yz-result c4-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="rv-result-title" hidden>
+                <p class="yz-result-kicker">Game over</p>
+                <h2 id="rv-result-title" tabindex="-1">Winner!</h2>
+                <p id="rv-result-sub" class="yz-result-sub"></p>
+                <div class="yz-result-actions">
+                  <button id="rv-again" class="btn" type="button" hidden>Play again</button>
+                  <button id="rv-to-lobby" class="btn ghost" type="button" hidden>Back to Lobby</button>
+                </div>
+                <p id="rv-wait" class="help c4-wait" hidden>Waiting for the host to start a new round or return to the lobby...</p>
+              </div>
+              <div class="yz-table c4-table">
+                <div class="yz-turn-row">
+                  <div>
+                    <p class="yz-turn-label">Turn</p>
+                    <h2 id="rv-turn-name">–</h2>
+                  </div>
+                  <span id="rv-turn-badge" class="mode-badge">Waiting</span>
+                </div>
+                <ul id="rv-players-live" class="c4-players" aria-label="Reversi players"></ul>
+                <div id="rv-board" class="rv-board" role="group" aria-label="Reversi board"></div>
+                <p id="rv-hint" class="help yz-hint c4-hint">Waiting for players...</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section id="wordchain-view" hidden aria-labelledby="wc-title">
+          <section id="wc-lobby" class="yz-lobby panel">
+            <div class="lobby-hero">
+              <div>
+                <p class="kicker">Word table</p>
+                <h2 id="wc-title">Sambung Kata</h2>
+                <p class="lobby-desc">Take turns adding an Indonesian word that starts with the last letter of the previous word. Words cannot repeat.</p>
+              </div>
+              <div class="lobby-rules" aria-label="Quick rules">
+                <span>2+ players</span>
+                <span>Last letter chains</span>
+                <span>5 turns each</span>
+              </div>
+            </div>
+            <div class="lobby-grid yz-lobby-grid">
+              <div class="lobby-card">
+                <h2>Players in room</h2>
+                <ul id="wc-players" class="players"></ul>
+              </div>
+              <div class="lobby-card yz-lobby-info">
+                <h2>Ready to chain?</h2>
+                <p class="help">The first word is free. After that, every word must start with the last letter of the previous word.</p>
+                <button id="wc-start" class="btn" type="button" disabled>Start Sambung Kata</button>
+                <p id="wc-start-note" class="help yz-start-note">Only the host can start.</p>
+              </div>
+            </div>
+          </section>
+          <section id="wc-game" hidden>
+            <div class="yz-layout">
+              <div class="yz-main">
+                <div id="wc-result" class="yz-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="wc-result-title" hidden>
+                  <p class="yz-result-kicker">Game over</p>
+                  <h2 id="wc-result-title" tabindex="-1">Winner!</h2>
+                  <p id="wc-result-sub" class="yz-result-sub"></p>
+                  <div class="yz-result-actions">
+                    <button id="wc-again" class="btn" type="button" hidden>Play again</button>
+                    <button id="wc-to-lobby" class="btn ghost" type="button" hidden>Back to Lobby</button>
+                  </div>
+                  <p id="wc-wait" class="help c4-wait" hidden>Waiting for the host to start a new round or return to the lobby...</p>
+                </div>
+                <div class="yz-table">
+                  <div class="yz-turn-row">
+                    <div>
+                      <p class="yz-turn-label">Turn</p>
+                      <h2 id="wc-turn-name">–</h2>
+                    </div>
+                    <span id="wc-turn-badge" class="mode-badge">Waiting</span>
+                  </div>
+                  <ul id="wc-words" class="wc-words" aria-label="Word chain"></ul>
+                  <form id="wc-form" class="kata-form" autocomplete="off">
+                    <label class="sr-only" for="wc-input">Indonesian word</label>
+                    <input id="wc-input" class="kata-input" type="text" name="word" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="Type a word..." disabled />
+                    <button id="wc-submit" class="btn" type="submit" disabled>Send</button>
+                  </form>
+                  <p id="wc-hint" class="help yz-hint c4-hint">Waiting for players...</p>
+                </div>
+              </div>
+              <div class="panel yz-card-wrap">
+                <div class="yz-card-head">
+                  <div>
+                    <p class="kicker">Score</p>
+                    <h2>Standings</h2>
+                  </div>
+                </div>
+                <ol id="wc-standings" class="kata-standings"></ol>
               </div>
             </div>
           </section>

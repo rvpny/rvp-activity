@@ -8,6 +8,8 @@ import { Connect4View } from "./connect4.js";
 import { KataView } from "./kata.js";
 import { BarrierView } from "./barrier.js";
 import { BdView } from "./boxdot.js";
+import { ReversiView } from "./reversi.js";
+import { WordchainView } from "./wordchain.js";
 import { getLang, localizeName, setLang, t, trServer } from "./i18n.js";
 
 const statusEl = document.getElementById("status");
@@ -19,6 +21,8 @@ const connect4ViewEl = document.getElementById("connect4-view");
 const kataViewEl = document.getElementById("kata-view");
 const barrierViewEl = document.getElementById("barrier-view");
 const boxdotViewEl = document.getElementById("boxdot-view");
+const reversiViewEl = document.getElementById("reversi-view");
+const wordchainViewEl = document.getElementById("wordchain-view");
 const setHudEl = document.getElementById("set-hud");
 const homeBtn = document.getElementById("home-btn");
 const pickSetBtn = document.getElementById("pick-set");
@@ -105,7 +109,7 @@ let hintUsedToday = false;
 let isSoloRoom = false;
 let leaveArmed = false;
 let leaveTimer = null;
-let currentGame = null; // "set" | "yahtzee" | "connect4" | "kata" | null (home)
+let currentGame = null; // "set" | "yahtzee" | "connect4" | "kata" | "barrier" | "boxdot" | "reversi" | "wordchain" | null (home)
 let reconnectTimer = null;
 
 function sendYz(msg) {
@@ -122,6 +126,12 @@ function sendBr(msg) {
 }
 function sendBd(msg) {
   return currentGame === "boxdot" && send(msg);
+}
+function sendRv(msg) {
+  return currentGame === "reversi" && send(msg);
+}
+function sendWc(msg) {
+  return currentGame === "wordchain" && send(msg);
 }
 
 function celebrateWin() {
@@ -158,6 +168,16 @@ const barrierView = new BarrierView({
 });
 const boxdotView = new BdView({
   send: sendBd,
+  getMe: () => auth.user.id,
+  onCelebrate: celebrateWin,
+});
+const reversiView = new ReversiView({
+  send: sendRv,
+  getMe: () => auth.user.id,
+  onCelebrate: celebrateWin,
+});
+const wordchainView = new WordchainView({
+  send: sendWc,
   getMe: () => auth.user.id,
   onCelebrate: celebrateWin,
 });
@@ -522,6 +542,14 @@ function setChromeLabels(game) {
     brandEyebrow.textContent = t("Discord Activity · Board Duel");
     brandBadge.textContent = "BOX & DOT";
     document.title = "RVP · Box & Dot";
+  } else if (game === "reversi") {
+    brandEyebrow.textContent = t("Discord Activity · Disc Duel");
+    brandBadge.textContent = "REVERSI";
+    document.title = "RVP · Reversi";
+  } else if (game === "wordchain") {
+    brandEyebrow.textContent = t("Discord Activity · Word Chain");
+    brandBadge.textContent = "SAMBUNG KATA";
+    document.title = "RVP · Sambung Kata";
   } else {
     brandEyebrow.textContent = t("Discord Activity · RVP Board");
     brandBadge.textContent = "BOARD";
@@ -537,6 +565,8 @@ function setChrome(game) {
   kataViewEl.hidden = game !== "kata";
   barrierViewEl.hidden = game !== "barrier";
   boxdotViewEl.hidden = game !== "boxdot";
+  reversiViewEl.hidden = game !== "reversi";
+  wordchainViewEl.hidden = game !== "wordchain";
   setHudEl.hidden = game !== "set";
   homeBtn.hidden = game === null;
   setChromeLabels(game);
@@ -555,7 +585,7 @@ function disconnectSocket() {
 }
 
 function openGame(game) {
-  if (!["set", "yahtzee", "connect4", "kata", "barrier", "boxdot"].includes(game)) return;
+  if (!["set", "yahtzee", "connect4", "kata", "barrier", "boxdot", "reversi", "wordchain"].includes(game)) return;
   disconnectSocket();
   currentGame = game;
   setConnectionState("connecting");
@@ -595,6 +625,16 @@ function openGame(game) {
     boxdotView.resetView();
     setChrome("boxdot");
     setStatus("Connecting to Box & Dot...", "info");
+  } else if (game === "reversi") {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    reversiView.resetView();
+    setChrome("reversi");
+    setStatus("Connecting to Reversi...", "info");
+  } else if (game === "wordchain") {
+    if (phase === "playing") { closeResult(); setView("lobby"); }
+    wordchainView.resetView();
+    setChrome("wordchain");
+    setStatus("Connecting to Sambung Kata...", "info");
   }
   connect();
 }
@@ -613,6 +653,8 @@ function goHome() {
   kataView.resetView();
   barrierView.resetView();
   boxdotView.resetView();
+  reversiView.resetView();
+  wordchainView.resetView();
   setChrome(null);
   setStatus("Choose a game to start.", "info");
 }
@@ -710,6 +752,10 @@ const pickBarrierBtn = document.getElementById("pick-barrier");
 pickBarrierBtn?.addEventListener("click", () => openGame("barrier"));
 const pickBoxdotBtn = document.getElementById("pick-boxdot");
 pickBoxdotBtn?.addEventListener("click", () => openGame("boxdot"));
+const pickReversiBtn = document.getElementById("pick-reversi");
+pickReversiBtn?.addEventListener("click", () => openGame("reversi"));
+const pickWordchainBtn = document.getElementById("pick-wordchain");
+pickWordchainBtn?.addEventListener("click", () => openGame("wordchain"));
 homeBtn.addEventListener("click", goHome);
 modeSelect.addEventListener("change", () => syncModeInfo(modeSelect.value));
 
@@ -775,6 +821,8 @@ function connect() {
     else if (currentGame === "kata") setStatus("Connected to the Secret Word room.", "good");
     else if (currentGame === "barrier") setStatus("Connected to the Barrier room.", "good");
     else if (currentGame === "boxdot") setStatus("Connected to the Box & Dot room.", "good");
+    else if (currentGame === "reversi") setStatus("Connected to the Reversi room.", "good");
+    else if (currentGame === "wordchain") setStatus("Connected to the Sambung Kata room.", "good");
     else setStatus("Connected to the Secret Word room.", "good");
   });
   socket.addEventListener("close", () => {
@@ -851,6 +899,30 @@ function handle(msg) {
       if (msg.notice) setStatus(msg.notice, "info");
       syncBgmScene(msg.phase);
       boxdotView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "reversi") {
+    if (msg.type === "rv_error") {
+      setStatus(msg.message || "Action failed.", "bad");
+      return;
+    }
+    if (msg.game === "reversi") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
+      reversiView.handle(msg);
+    }
+    return;
+  }
+  if (currentGame === "wordchain") {
+    if (msg.type === "wc_error") {
+      setStatus(msg.message || "Action failed.", "bad");
+      return;
+    }
+    if (msg.game === "wordchain") {
+      if (msg.notice) setStatus(msg.notice, "info");
+      syncBgmScene(msg.phase);
+      wordchainView.handle(msg);
     }
     return;
   }
@@ -1034,6 +1106,8 @@ async function start() {
   kataView.resetView();
   barrierView.resetView();
   boxdotView.resetView();
+  reversiView.resetView();
+  wordchainView.resetView();
   setStatus(message, tone, vars);
 }
 
@@ -1057,6 +1131,8 @@ function renderLanguage() {
   kataView.renderLanguage();
   barrierView.renderLanguage();
   boxdotView.renderLanguage();
+  reversiView.renderLanguage();
+  wordchainView.renderLanguage();
   leaveBtn.textContent = leaveArmed ? t("Are you sure? Click again") : t("Back to lobby");
 }
 

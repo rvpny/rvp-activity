@@ -661,6 +661,30 @@ kbd {
 .game-kata .game-points li::before { background: #7a3fa8; }
 .game-kata .btn { background: #6b2f99; border-color: #421a66; box-shadow: 0 3px 0 #421a66; }
 .game-kata .btn:active { box-shadow: 0 1px 0 #421a66; }
+.game-reversi { border-top: 3px solid #2f7a5c; }
+.game-reversi .game-tag { color: #24654c; }
+.game-reversi .game-points li::before { background: #2f7a5c; }
+.game-reversi .btn { background: #24654c; border-color: #123b2c; box-shadow: 0 3px 0 #123b2c; }
+.game-reversi .btn:active { box-shadow: 0 1px 0 #123b2c; }
+.rv-art { background: radial-gradient(circle at 25% 15%, rgba(255, 255, 255, .16), transparent 55%), linear-gradient(135deg, #1c4d3b, #0f2a23); }
+.rv-disc {
+  position: relative; width: 38px; height: 38px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .8); box-shadow: 0 4px 0 rgba(7, 24, 18, .45);
+}
+.rv-disc.d1 { background: radial-gradient(circle at 34% 28%, #ff9a8a, #d63d35 72%); }
+.rv-disc.d2 { background: radial-gradient(circle at 34% 28%, #fff3b0, #e8ac2c 72%); }
+.rv-disc.d1::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .85); }
+.rv-disc.d2::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgba(80, 48, 0, .5); }
+.rv-disc:nth-child(1) { transform: translateY(6px) rotate(-7deg); }
+.rv-disc:nth-child(2) { transform: translateY(-5px); }
+.rv-disc:nth-child(3) { transform: translateY(5px) rotate(5deg); }
+.rv-disc:nth-child(4) { transform: translateY(-4px) rotate(8deg); }
+.game-wordchain { border-top: 3px solid #7a3fa8; }
+.game-wordchain .game-tag { color: #6b2f99; }
+.game-wordchain .game-points li::before { background: #7a3fa8; }
+.game-wordchain .btn { background: #6b2f99; border-color: #421a66; box-shadow: 0 3px 0 #421a66; }
+.game-wordchain .btn:active { box-shadow: 0 1px 0 #421a66; }
+.wc-art { background: radial-gradient(circle at 25% 15%, rgba(255, 255, 255, .16), transparent 55%), linear-gradient(135deg, #4b2768, #1e0c30); }
 .kata-art { background: radial-gradient(circle at 25% 15%, rgba(255, 255, 255, .16), transparent 55%), linear-gradient(135deg, #5b2d7e, #24103a); }
 .art-tile {
   width: 42px; height: 50px; border-radius: 9px; background: #fffaf0; color: #2a1440;
@@ -754,6 +778,50 @@ kbd {
 .kata-standings li { display: flex; align-items: center; gap: 8px; padding: 8px 3px; border-bottom: 1px dashed #e4dccd; font-size: 13.5px; }
 .kata-standings li:last-child { border-bottom: 0; }
 .kata-standings li.me .kata-name { color: var(--accent-deep); }
+
+/* Reversi */
+.rv-wrap { max-width: 520px; margin: 0 auto; display: grid; gap: 12px; }
+.rv-board {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; padding: 8px;
+  width: 100%; max-width: 460px; margin: 0 auto; aspect-ratio: 1 / 1;
+  box-sizing: border-box; border-radius: 16px;
+  background: linear-gradient(180deg, #1b5b46, #0f3c2f);
+  border: 1px solid #07271f; box-shadow: inset 0 4px 12px rgba(0, 0, 0, .32);
+  touch-action: manipulation;
+}
+.rv-cell {
+  position: relative; display: block; min-width: 0; padding: 0; aspect-ratio: 1 / 1;
+  border: 1px solid rgba(255, 255, 255, .12); border-radius: 6px;
+  background: rgba(255, 255, 255, .07); cursor: default;
+}
+.rv-cell.rv-legal { cursor: pointer; background: rgba(126, 224, 189, .32); }
+.rv-cell.rv-legal:hover { background: rgba(126, 224, 189, .5); }
+.rv-cell:focus-visible { outline: 3px solid #ffd58f; outline-offset: 2px; z-index: 2; }
+.rv-cell.disc-1::before, .rv-cell.disc-2::before {
+  content: ""; position: absolute; inset: 9%; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .8); box-shadow: 0 3px 0 rgba(4, 20, 14, .35);
+}
+.rv-cell.disc-1::before { background: radial-gradient(circle at 34% 28%, #ff9a8a, #d63d35 72%); }
+.rv-cell.disc-2::before { background: radial-gradient(circle at 34% 28%, #fff3b0, #e8ac2c 72%); }
+.rv-cell.disc-1::after, .rv-cell.disc-2::after {
+  content: ""; position: absolute; inset: 40%; border-radius: 50%;
+}
+.rv-cell.disc-1::after { border: 2px solid rgba(255, 255, 255, .8); }
+.rv-cell.disc-2::after { background: rgba(80, 48, 0, .45); }
+.rv-cell.rv-last { box-shadow: 0 0 0 2px #ffd58f; }
+
+/* Sambung Kata */
+.wc-words {
+  list-style: none; margin: 0; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 170px; overflow-y: auto; border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 12px; background: rgba(255, 255, 255, .06);
+}
+.wc-word {
+  padding: 5px 9px; border-radius: 7px; background: rgba(255, 255, 255, .14);
+  color: #fffaf0; font: 800 13px/1.2 var(--mono); letter-spacing: .04em;
+}
+.wc-word:last-child { background: #ffd58f; color: #2a2418; }
+
 .kata-rank { font: 800 11px/1 var(--mono); color: var(--muted); width: 18px; flex: none; }
 .kata-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .kata-lives { display: inline-flex; gap: 3px; flex: none; }
@@ -876,6 +944,9 @@ kbd {
   .kata-clue { font-size: 14px; }
   .kata-input { font-size: 16px; padding: 8px 10px; }
   .kata-form .btn { padding: 10px 12px; }
+  .rv-board { gap: 3px; padding: 6px; border-radius: 13px; }
+  .rv-cell { border-radius: 4px; }
+  .wc-words { max-height: 130px; }
 }
 @media (max-width: 380px) {
   .kata-letter { width: 29px; height: 37px; font-size: 17px; }
