@@ -299,6 +299,7 @@ function selectLeaderboardMode(mode) {
     const on = btn.dataset.mode === mode;
     btn.classList.toggle("active", on);
     btn.setAttribute("aria-selected", String(on));
+    btn.tabIndex = on ? 0 : -1;
   }
   loadLeaderboard();
 }
@@ -309,6 +310,8 @@ function showTab(name) {
   tabLeaderboardBtn.classList.toggle("active", !showPlayers);
   tabPlayersBtn.setAttribute("aria-selected", String(showPlayers));
   tabLeaderboardBtn.setAttribute("aria-selected", String(!showPlayers));
+  tabPlayersBtn.tabIndex = showPlayers ? 0 : -1;
+  tabLeaderboardBtn.tabIndex = showPlayers ? -1 : 0;
   panelPlayers.hidden = !showPlayers;
   panelLeaderboard.hidden = showPlayers;
   if (!showPlayers) loadLeaderboard();
@@ -682,6 +685,18 @@ bgmVolumeInput.addEventListener("input", () => { setBgmVolume(Number(bgmVolumeIn
 tabPlayersBtn.addEventListener("click", () => showTab("players"));
 tabLeaderboardBtn.addEventListener("click", () => showTab("leaderboard"));
 for (const btn of lbModeBtns) btn.addEventListener("click", () => selectLeaderboardMode(btn.dataset.mode));
+document.querySelectorAll('[role="tablist"]').forEach((list) => list.addEventListener("keydown", (event) => {
+  const tabs = [...list.children].filter((element) => element.matches('[role="tab"]'));
+  const index = tabs.indexOf(event.target);
+  if (index < 0) return;
+  const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % tabs.length
+    : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index + tabs.length - 1) % tabs.length
+      : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+  if (next < 0) return;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+}));
 for (const btn of reactionBtns) {
   btn.addEventListener("click", () => {
     if (isPlaying() && !roundFinished) send({ type: "react", emoji: btn.dataset.emoji });

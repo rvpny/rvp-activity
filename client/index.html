@@ -251,8 +251,8 @@
               <aside class="side">
                 <div class="panel panel-tabs">
                   <div class="tabs" role="tablist" aria-label="Side panel">
-                    <button id="tab-players" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-players">Players</button>
-                    <button id="tab-leaderboard" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-leaderboard">Leaderboard</button>
+                    <button id="tab-players" class="tab active" type="button" role="tab" aria-selected="true" aria-controls="panel-players" tabindex="0">Players</button>
+                    <button id="tab-leaderboard" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-leaderboard" tabindex="-1">Leaderboard</button>
                   </div>
                   <div id="panel-players" role="tabpanel" aria-labelledby="tab-players">
                     <ul id="players" class="players"></ul>
@@ -263,9 +263,9 @@
                   </div>
                   <div id="panel-leaderboard" role="tabpanel" aria-labelledby="tab-leaderboard" hidden>
                     <div class="tabs tabs-sub" role="tablist" aria-label="Leaderboard mode">
-                      <button class="tab lb-mode" data-mode="easy" type="button" role="tab" aria-selected="false">Easy</button>
-                      <button class="tab lb-mode active" data-mode="medium" type="button" role="tab" aria-selected="true">Medium</button>
-                      <button class="tab lb-mode" data-mode="hard" type="button" role="tab" aria-selected="false">Hard</button>
+                      <button class="tab lb-mode" data-mode="easy" type="button" role="tab" aria-selected="false" tabindex="-1">Easy</button>
+                      <button class="tab lb-mode active" data-mode="medium" type="button" role="tab" aria-selected="true" tabindex="0">Medium</button>
+                      <button class="tab lb-mode" data-mode="hard" type="button" role="tab" aria-selected="false" tabindex="-1">Hard</button>
                     </div>
                     <p class="help panel-note">All-time total scores per mode.</p>
                     <ul id="leaderboard" class="players"></ul>
@@ -332,9 +332,9 @@
           <section id="yz-game" hidden>
             <div class="yz-layout">
               <div class="yz-main">
-                <div id="yz-result" class="yz-result" hidden>
+                <div id="yz-result" class="yz-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="yz-result-title" hidden>
                   <p class="yz-result-kicker">Game over</p>
-                  <h2 id="yz-result-title">Winner!</h2>
+                  <h2 id="yz-result-title" tabindex="-1">Winner!</h2>
                   <p id="yz-result-sub" class="yz-result-sub"></p>
                   <div class="yz-result-actions">
                     <button id="yz-again" class="btn" type="button" hidden>Play again</button>
@@ -425,9 +425,9 @@
 
           <section id="c4-game" hidden>
             <div class="c4-wrap">
-              <div id="c4-result" class="yz-result c4-result" hidden>
+              <div id="c4-result" class="yz-result c4-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="c4-result-title" hidden>
                 <p class="yz-result-kicker">Game over</p>
-                <h2 id="c4-result-title">Winner!</h2>
+                <h2 id="c4-result-title" tabindex="-1">Winner!</h2>
                 <p id="c4-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
                   <button id="c4-again" class="btn" type="button" hidden>Play again</button>
@@ -508,9 +508,9 @@
 
           <section id="br-game" hidden>
             <div class="c4-wrap br-wrap">
-              <div id="br-result" class="yz-result c4-result" hidden>
+              <div id="br-result" class="yz-result c4-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="br-result-title" hidden>
                 <p class="yz-result-kicker">Game over</p>
-                <h2 id="br-result-title">Winner!</h2>
+                <h2 id="br-result-title" tabindex="-1">Winner!</h2>
                 <p id="br-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
                   <button id="br-again" class="btn" type="button" hidden>Play again</button>
@@ -607,9 +607,9 @@
 
           <section id="bd-game" hidden>
             <div class="c4-wrap br-wrap">
-              <div id="bd-result" class="yz-result c4-result" hidden>
+              <div id="bd-result" class="yz-result c4-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="bd-result-title" hidden>
                 <p class="yz-result-kicker">Game over</p>
-                <h2 id="bd-result-title">Winner!</h2>
+                <h2 id="bd-result-title" tabindex="-1">Winner!</h2>
                 <p id="bd-result-sub" class="yz-result-sub"></p>
                 <div class="yz-result-actions">
                   <button id="bd-again" class="btn" type="button" hidden>Play again</button>
@@ -670,9 +670,9 @@
           <section id="kata-game" hidden>
             <div class="yz-layout">
               <div class="yz-main">
-                <div id="kata-result" class="yz-result kata-result" hidden>
+                <div id="kata-result" class="yz-result kata-result" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="kata-result-title" hidden>
                   <p class="yz-result-kicker">Game over</p>
-                  <h2 id="kata-result-title">Winner!</h2>
+                  <h2 id="kata-result-title" tabindex="-1">Winner!</h2>
                   <p id="kata-result-sub" class="yz-result-sub"></p>
                   <div class="yz-result-actions">
                     <button id="kata-again" class="btn" type="button" hidden>Play again</button>

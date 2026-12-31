@@ -230,6 +230,7 @@ export class Connect4View {
     } else {
       this.hintEl.textContent = t("Waiting for {name} to drop a disc...", { name: localizeName(current?.name || "Player") });
     }
+    if (finished && prev?.phase !== "finished") this.resultTitle.focus();
   }
 
   renderResult(state, host) {

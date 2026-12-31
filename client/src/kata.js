@@ -288,6 +288,7 @@ export class KataView {
       this.waitNote.hidden = host;
     }
 
+    if (finished && prev?.phase !== "finished") this.resultTitle.focus();
     this.renderStandings(state, me);
   }
 

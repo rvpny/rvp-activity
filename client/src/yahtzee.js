@@ -281,6 +281,7 @@ export class YahtzeeView {
       this.waitNote.hidden = host;
     }
 
+    if (finished && prev?.phase !== "finished") this.resultTitle.focus();
     this.renderDice(state);
     this.renderScorecard(state, me);
   }

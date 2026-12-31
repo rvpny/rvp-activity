@@ -287,6 +287,7 @@ export class BarrierView {
     } else {
       this.hintEl.textContent = t("Waiting for {name}...", { name: localizeName(current?.name || "Player") });
     }
+    if (finished && prev?.phase !== "finished") this.resultTitle.focus();
   }
 
   renderResult(state, host) {
@@ -420,6 +421,9 @@ export class BarrierView {
           node.setAttribute("aria-label", t("Move to row {row}, column {col}", { row: r + 1, col: c + 1 }));
           node.addEventListener("click", () => {
             if (this.canAct()) this.send({ type: "br_move", to: { r, c } });
+          });
+          node.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); node.click(); }
           });
         }
 

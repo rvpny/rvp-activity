@@ -265,6 +265,7 @@ export class BdView {
     } else {
       this.hintEl.textContent = t("Waiting for {name}...", { name: localizeName(current?.name || "Player") });
     }
+    if (finished && prev?.phase !== "finished") this.resultTitle.focus();
   }
 
   renderResult(state, host, draw) {
