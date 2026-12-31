@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Connect Four** (Empat Sejajar), **Secret Word** (Kata Rahasia), **Barrier** (pawn duel), and **Box & Dot** (classic Dots and Boxes). Server is authoritative.
+Multi-game Discord Activity hub: choose between shared-board **SET**, turn-based **Yahtzee** versus, **Connect Four** (Empat Sejajar), **Secret Word** (Kata Rahasia), **Barrier** (pawn duel), **Box & Dot** (classic Dots and Boxes), **Reversi** (8×8 Othello), and **Sambung Kata** (Indonesian word chain). Server is authoritative.
 
 Built with Node.js (Express + `ws`), SQLite (`node:sqlite`), and a Vite client using `@discord/embedded-app-sdk`.
 
@@ -12,7 +12,7 @@ Built with Node.js (Express + `ws`), SQLite (`node:sqlite`), and a Vite client u
 - Secret Word (Kata Rahasia) words, categories, and clues stay Indonesian in both languages. `/terms-of-service` and `/privacy-policy` are English.
 
 ## Home / game chooser
-- On launch, pick SET, Yahtzee, Connect Four, Secret Word, Barrier, or Box & Dot; each game has its own screen and WS room state
+- On launch, pick SET, Yahtzee, Connect Four, Secret Word, Barrier, Box & Dot, Reversi, or Sambung Kata; each game has its own screen and WS room state
 - Header `← Home` lets you switch games any time; re-opening the same game in the same Activity instance resumes its room (leaving an active Empat Sejajar seat forfeits)
 - Brand/HUD and page title follow the selected game
 - Chill-fun background music (Web Audio synth, no audio files) starts after the first click/keypress and follows the screen: **lobby/home** plays the playlist (`Santai` = lo-fi loop, `Ceria` = bouncy shop-style loop; each plays its full 8-bar loop then hands over to the next), **in-game** (all games while `playing`) plays one shared driving loop (`Fokus`), and **finish** plays one shared warm end loop (`Penutup`) for both winner and loser. All tracks share one constant tempo (96 BPM), so scene/track switches never change speed. The winner also hears a one-shot crowd cheer + fanfare (`playCheer`) on top of the finish music; the loser gets the same finish music without the cheer. Header controls: volume slider 0-100 (default 70) and a speaker icon button that mutes/unmutes music + sound effects (slash icon when muted). Speaker waves follow the volume (0 = none, 1/2/3 waves for low/mid/high). Volume persists in `localStorage`
@@ -89,6 +89,17 @@ Built with Node.js (Express + `ws`), SQLite (`node:sqlite`), and a Vite client u
 - **Result**: overlay shows winner/draw, boxes, duration, and per-player scores; host can start **Main lagi** (bot kept) or **Kembali ke Lobby**. State lives in server memory only (rooms pruned LRU).
 - Bot moves run server-side paced by `BD_BOT_DELAY_MS` (default 600ms, clamped 0-5000).
 
+## Reversi
+- **Standard 8×8 Othello**, 2 human players, no bot. Opening discs are set; the host moves first and seats fill from connected humans.
+- **Legal moves**: a move must trap at least one opponent disc in one of 8 directions; trapped discs flip. If the player on turn has no legal move, the turn passes automatically; when neither side can move, the game ends and the most discs wins (equal = draw).
+- **Disconnects**: a seated player who disconnects or switches game mid-match forfeits; the remaining player wins. Host can start **Main lagi** or **Kembali ke Lobby**. State lives in server memory only.
+
+## Sambung Kata
+- **Word chain**, 2 or more human players, no bot and no dictionary. First word is free; each later word must start with the last letter of the previous word, may not repeat, and must be 2-24 letters A-Z (server normalizes case/whitespace).
+- **Rounds**: every player gets 5 turns, then the game ends and the highest word count wins (equal = draw). Turns follow the connected player order, host first.
+- **Validation is format-only**: the server checks turn order, the starting letter, repeats, and letter count, not whether the word exists in Indonesian.
+- **Disconnects**: a seated player who disconnects or switches game mid-match forfeits; the best remaining score wins. Host can start **Main lagi** or **Kembali ke Lobby**. State lives in server memory only.
+
 ## Run (local dev, PC + cloudflared)
 
 1. Install deps
@@ -159,7 +170,7 @@ MIT — see [LICENSE](LICENSE).
 
 ## Notes / risks
 - No localStorage trust for game state; state lives on server.
-- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, and Box & Dot share the key but are isolated by game.
-- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, and Box & Dot are in-memory only and reset on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` (Yahtzee, default 500ms) and `C4_BOT_DELAY_MS` (Empat Sejajar, default 600ms), clamped 0-5000, mainly for tests. Kata uses `KATA_ROUNDS`, `KATA_ROUND_MS`, `KATA_REVEAL_MS`, and `KATA_WORDS_JSON`. Barrier uses `BR_BOT_DELAY_MS` and Box & Dot uses `BD_BOT_DELAY_MS` (both default 600ms, clamped 0-5000).
+- Room key = Discord Activity `instanceId`, so each launch gets its own room; local dev uses `?room=name` or `local`. SET, Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, Box & Dot, Reversi, and Sambung Kata share the key but are isolated by game.
+- SET scores persist in SQLite (`server/data/set.db`, `node:sqlite`) and reload when a room is first touched. Yahtzee, Empat Sejajar, Kata Rahasia, Barrier, Box & Dot, Reversi, and Sambung Kata are in-memory only and reset on server restart. Bot turns are paced at `YZ_BOT_DELAY_MS` (Yahtzee, default 500ms) and `C4_BOT_DELAY_MS` (Empat Sejajar, default 600ms), clamped 0-5000, mainly for tests. Kata uses `KATA_ROUNDS`, `KATA_ROUND_MS`, `KATA_REVEAL_MS`, and `KATA_WORDS_JSON`. Barrier uses `BR_BOT_DELAY_MS` and Box & Dot uses `BD_BOT_DELAY_MS` (both default 600ms, clamped 0-5000).
 - URL is permanent `https://set.rvp.my.id`; mapping `/` → `set.rvp.my.id`. Quick-tunnel `start.ps1` was replaced by named tunnel `rvp-set`.
 - Auto-restart: Windows task `RVP SET Activity` runs `watchdog.ps1` every 5 min + at logon via `wscript.exe` + `watchdog-hidden.vbs` (GUI host, so no console window flashes). Log: `%TEMP%\rvp-watchdog.log`.
