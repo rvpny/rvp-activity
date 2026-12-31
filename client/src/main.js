@@ -11,6 +11,7 @@ import { BdView } from "./boxdot.js";
 import { getLang, localizeName, setLang, t, trServer } from "./i18n.js";
 
 const statusEl = document.getElementById("status");
+const connectionEl = document.getElementById("connection-indicator");
 const homeEl = document.getElementById("home");
 const setViewEl = document.getElementById("set-view");
 const yahtzeeViewEl = document.getElementById("yahtzee-view");
@@ -174,6 +175,13 @@ function applyStatus() {
   statusEl.setAttribute("role", lastStatus.tone === "bad" ? "alert" : "status");
   statusEl.setAttribute("aria-live", "polite");
   statusEl.setAttribute("aria-atomic", "true");
+}
+
+function setConnectionState(state) {
+  const label = state === "connected" ? "Connected" : state === "reconnecting" ? "Reconnecting" : state === "offline" ? "Offline" : "Connecting";
+  connectionEl.dataset.state = state;
+  connectionEl.title = t(label);
+  connectionEl.setAttribute("aria-label", t(label));
 }
 
 function setStatus(text, tone = "info", vars = null) {
@@ -547,6 +555,7 @@ function openGame(game) {
   if (!["set", "yahtzee", "connect4", "kata", "barrier", "boxdot"].includes(game)) return;
   disconnectSocket();
   currentGame = game;
+  setConnectionState("connecting");
   setBgmScene("lobby");
   if (game === "set") {
     yzView.resetView();
@@ -738,6 +747,7 @@ function connect() {
   ws = socket;
   socket.addEventListener("open", () => {
     if (ws !== socket) return;
+    setConnectionState("connected");
     send({
       type: "hello",
       game: currentGame,
@@ -756,6 +766,7 @@ function connect() {
     if (ws !== socket) return;
     ws = null;
     disconnectedSelection = [...board.selected];
+    setConnectionState("reconnecting");
     setStatus("Disconnected. Reconnecting...", "bad");
     reconnectTimer = setTimeout(connect, 1200);
   });
@@ -1013,6 +1024,7 @@ async function start() {
 
 function renderLanguage() {
   langSelect.value = getLang();
+  setConnectionState(connectionEl.dataset.state || "connecting");
   setChromeLabels(currentGame);
   syncModeInfo(lastSetState?.mode || modeSelect.value);
   syncHintButton();
